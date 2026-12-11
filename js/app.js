@@ -1072,6 +1072,26 @@
     if (n !== lastDay) { if (UI.date === lastDay) UI.date = n; if (UI.uniDate === lastDay) UI.uniDate = n; lastDay = n; render(); }
   }, 60000);
 
+  // ---------- actualización automática ----------
+  // Mira si hay una versión nueva publicada y, si la hay, recarga la app (sin perder datos: están guardados).
+  const myVersion = document.querySelector('meta[name=app-version]')?.content || '0';
+  async function checkUpdate() {
+    if (location.protocol === 'file:') return;
+    try {
+      const html = await (await fetch('index.html?check=' + Date.now(), { cache: 'no-store' })).text();
+      const m = html.match(/name="app-version" content="([^"]+)"/);
+      // solo un intento por versión, para no quedar recargando si el navegador insiste en la copia vieja
+      if (m && m[1] !== myVersion && !isEditing() && sessionStorage.getItem('pv.reloadedFor') !== m[1]) {
+        sessionStorage.setItem('pv.reloadedFor', m[1]);
+        if (pageTimer) { clearTimeout(pageTimer); pageTimer = null; writeLocal(); }
+        location.reload();
+      }
+    } catch (e) { /* sin internet: se intenta luego */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  setInterval(checkUpdate, 5 * 60000);
+
   render();
   syncNow();
+  checkUpdate();
 })();
