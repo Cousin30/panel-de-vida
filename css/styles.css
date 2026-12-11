@@ -636,3 +636,47 @@ button, .chip > span { -webkit-tap-highlight-color: transparent; touch-action: m
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* =====================================================
+   SINCRONIZACIÓN: botón de nube y ventana
+   ===================================================== */
+.sync-btn { position: relative; }
+.sync-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+.sync-btn .sync-dot { position: absolute; top: 3px; right: 3px; border: 2px solid var(--bg); box-sizing: content-box; }
+[data-state="ok"] .sync-dot, .sync-status.ok .sync-dot, .sync-status.idle .sync-dot { background: var(--green); }
+[data-state="idle"] .sync-dot { background: var(--green); }
+[data-state="error"] .sync-dot, .sync-status.error .sync-dot { background: var(--red); }
+[data-state="busy"] .sync-dot, .sync-status.busy .sync-dot { background: var(--blue); animation: blink .8s ease-in-out infinite alternate; }
+[data-state="busy"] .sync-arrows { animation: lift .8s ease-in-out infinite alternate; }
+@keyframes blink { to { opacity: .25; } }
+@keyframes lift { to { transform: translateY(-1.5px); } }
+
+.modal-back {
+  position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, .35);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: fadeIn .25s ease;
+}
+.modal {
+  position: fixed; z-index: 91; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow-y: auto;
+  background: var(--card-2); border: 1px solid var(--line); border-radius: 24px; padding: 22px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .3); animation: modalIn .4s cubic-bezier(.34, 1.4, .5, 1);
+}
+.modal p { line-height: 1.5; margin: 10px 0; }
+.modal .frow { gap: 8px; }
+.modal .frow > * { flex: 0 0 auto; }
+.sync-status { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-weight: 500; }
+.steps { padding-left: 20px; margin: 10px 0; display: grid; gap: 10px; line-height: 1.5; }
+.steps .pill { margin-top: 6px; text-decoration: none; color: inherit; }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes modalIn { from { opacity: 0; transform: translate(-50%, -46%) scale(.94); } }
+
+@media (max-width: 760px) {
+  .modal {
+    top: auto; bottom: 0; left: 0; right: 0; transform: none; width: 100%;
+    border-radius: 26px 26px 0 0; max-height: 88vh;
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+    animation: sheetIn .45s cubic-bezier(.2, .9, .3, 1);
+  }
+  @keyframes sheetIn { from { transform: translateY(100%); } }
+}

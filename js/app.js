@@ -72,7 +72,8 @@
       events: [],
       highlights: {},
       pages: [{ id: uid(), title: 'Ideas', html: '<p>Esta es tu primera página. Escribe lo que quieras: apuntes, ideas, listas…</p>', updated: Date.now() }],
-      money: { income: [], expenses: [], bills: [], paid: {} }
+      money: { income: [], expenses: [], bills: [], paid: {} },
+      deleted: {}, updatedAt: 0
     };
   }
 
@@ -93,14 +94,157 @@
     });
     if (!out.log || typeof out.log !== 'object') out.log = {};
     if (!out.highlights || typeof out.highlights !== 'object') out.highlights = {};
+    if (!out.deleted || typeof out.deleted !== 'object') out.deleted = {}; // ids borrados, para que no "resuciten" al sincronizar
+    out.updatedAt = Number(d.updatedAt) || 0;
     return out;
   }
 
   let S = load();
-  const save = () => {
+  const writeLocal = () => {
     try { localStorage.setItem(LS, JSON.stringify(S)); }
     catch (e) { toast('No se pudo guardar / Could not save'); }
   };
+  // cada cambio se guarda aquí y se sube a la nube unos segundos después
+  const save = () => {
+    S.updatedAt = Date.now();
+    SYNC.dirty = true; saveSync();
+    writeLocal();
+    scheduleSync();
+  };
+
+  // =====================================================
+  //  SINCRONIZACIÓN (iPhone ⇄ PC) con un gist privado de GitHub
+  // =====================================================
+  const SK = 'panelVida.sync', FILE = 'panel-de-vida.json';
+  let SYNC = (() => { try { return JSON.parse(localStorage.getItem(SK)) || {}; } catch (e) { return {}; } })();
+  function saveSync() {
+    const { token, gistId, lastRemoteAt, dirty, lastAt } = SYNC;
+    localStorage.setItem(SK, JSON.stringify({ token, gistId, lastRemoteAt, dirty, lastAt }));
+  }
+  let syncState = SYNC.token ? 'idle' : 'off', syncMsg = '';
+  function setSyncState(s, msg = '') {
+    syncState = s; syncMsg = msg;
+    document.querySelectorAll('.sync-btn').forEach(b => { b.dataset.state = s; });
+    const st = document.querySelector('[data-sync-status]'); if (st) st.textContent = syncStatusText();
+  }
+  function syncStatusText() {
+    if (syncState === 'off') return t('syncOff');
+    if (syncState === 'busy') return t('syncBusy');
+    if (syncState === 'error') return syncMsg || t('syncOffline');
+    if (!SYNC.lastAt) return t('syncOn');
+    return t('syncLast', new Intl.DateTimeFormat(loc(), { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(SYNC.lastAt)));
+  }
+
+  async function gh(path, opts = {}) {
+    const r = await fetch('https://api.github.com' + path, {
+      ...opts, cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + SYNC.token, Accept: 'application/vnd.github+json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) }
+    });
+    if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+    return r.status === 204 ? null : r.json();
+  }
+  async function findGist() {
+    for (let page = 1; page <= 5; page++) {
+      const list = await gh(`/gists?per_page=100&page=${page}`);
+      const g = list.find(x => x.files && x.files[FILE]);
+      if (g) return g.id;
+      if (list.length < 100) break;
+    }
+    return null;
+  }
+  async function pull() {
+    if (!SYNC.gistId) { SYNC.gistId = await findGist(); saveSync(); if (!SYNC.gistId) return null; }
+    let g;
+    try { g = await gh('/gists/' + SYNC.gistId); }
+    catch (e) { if (e.status === 404) { SYNC.gistId = await findGist(); saveSync(); if (!SYNC.gistId) return null; g = await gh('/gists/' + SYNC.gistId); } else throw e; }
+    const f = g.files && g.files[FILE]; if (!f) return null;
+    const txt = f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content;
+    return normalize(JSON.parse(txt));
+  }
+  async function push() {
+    if (!S.updatedAt) S.updatedAt = Date.now();
+    const at = S.updatedAt, body = { files: { [FILE]: { content: JSON.stringify(S) } } };
+    if (SYNC.gistId) await gh('/gists/' + SYNC.gistId, { method: 'PATCH', body: JSON.stringify(body) });
+    else {
+      const g = await gh('/gists', { method: 'POST', body: JSON.stringify({ ...body, description: 'Panel de Vida — tus datos (no borrar)', public: false }) });
+      SYNC.gistId = g.id;
+    }
+    SYNC.lastRemoteAt = at;
+    if (S.updatedAt === at) SYNC.dirty = false; // si cambiaste algo mientras subía, se vuelve a subir después
+    saveSync();
+  }
+
+  // Une los datos de la nube con los de este dispositivo (gana este dispositivo si el mismo elemento cambió en los dos)
+  function merge(remote, local) {
+    const r = normalize(remote), out = normalize(JSON.parse(JSON.stringify(local)));
+    const dead = Object.assign({}, r.deleted, out.deleted);
+    out.deleted = dead;
+    const byId = (a, b, pick = (x, y) => y) => {
+      const m = new Map();
+      a.forEach(x => m.set(x.id, x));
+      b.forEach(y => m.set(y.id, m.has(y.id) ? pick(m.get(y.id), y) : y));
+      return [...m.values()].filter(x => !dead[x.id]);
+    };
+    ['schedule', 'trackers', 'habits', 'reminders', 'subjects', 'classes', 'tasks', 'events'].forEach(k => { out[k] = byId(r[k], out[k]); });
+    out.pages = byId(r.pages, out.pages, (x, y) => ((x.updated || 0) > (y.updated || 0) ? x : y));
+    ['income', 'expenses', 'bills'].forEach(k => { out.money[k] = byId(r.money[k] || [], out.money[k] || []); });
+    Object.entries(r.money.paid || {}).forEach(([m, ids]) => { out.money.paid[m] = [...new Set([...(out.money.paid[m] || []), ...ids])]; });
+    Object.entries(r.log).forEach(([d, L]) => {
+      const mine = out.log[d];
+      if (!mine) { out.log[d] = L; return; }
+      ['schedule', 'trackers', 'habits'].forEach(k => { mine[k] = [...new Set([...(L[k] || []), ...(mine[k] || [])])]; });
+      ['water', 'mood', 'energy', 'label'].forEach(k => { if (mine[k] == null || mine[k] === '' || mine[k] === 0) mine[k] = L[k]; });
+    });
+    Object.entries(r.highlights).forEach(([m, txt]) => { if (!out.highlights[m]) out.highlights[m] = txt; });
+    return out;
+  }
+  // el tema y el idioma son de cada dispositivo: no se copian desde la nube
+  const adopt = data => { const mine = S.settings; S = normalize(data); S.settings = mine; };
+  const isEditing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+
+  let syncing = false, syncAgain = false, syncTimer = null;
+  function scheduleSync() { if (!SYNC.token) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1500); }
+  async function syncNow() {
+    if (!SYNC.token) return;
+    if (!navigator.onLine) { setSyncState('error', t('syncOffline')); return; }
+    if (syncing) { syncAgain = true; return; }
+    syncing = true; setSyncState('busy');
+    try {
+      const remote = await pull();
+      if (!remote) await push();
+      else if (remote.updatedAt === SYNC.lastRemoteAt) { if (SYNC.dirty) await push(); }
+      else if (!isEditing()) {
+        // la nube trae cambios hechos en otro dispositivo
+        if (SYNC.dirty) { S = Object.assign(merge(remote, S), { settings: S.settings, updatedAt: Date.now() }); writeLocal(); await push(); }
+        else { adopt(remote); SYNC.lastRemoteAt = remote.updatedAt; writeLocal(); saveSync(); }
+        render();
+      }
+      SYNC.lastAt = Date.now(); saveSync(); setSyncState('ok');
+    } catch (e) {
+      setSyncState('error', e.status === 401 ? t('syncBadToken') : e.status === 403 || e.status === 404 ? t('syncNoPerm') : t('syncOffline'));
+    } finally {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; scheduleSync(); }
+    }
+  }
+  async function connect(token) {
+    SYNC = { token, gistId: null, lastRemoteAt: null, dirty: true };
+    setSyncState('busy');
+    try {
+      await gh('/user');
+      const remote = await pull();
+      if (remote) {
+        if (confirm(t('syncUseCloudQ'))) { adopt(remote); SYNC.lastRemoteAt = remote.updatedAt; SYNC.dirty = false; writeLocal(); }
+        else { S = Object.assign(merge(remote, S), { settings: S.settings, updatedAt: Date.now() }); writeLocal(); await push(); }
+      } else await push();
+      SYNC.lastAt = Date.now(); saveSync(); setSyncState('ok');
+      toast(t('syncConnected'));
+    } catch (e) {
+      SYNC = {}; saveSync(); setSyncState('off');
+      toast(e.status === 401 ? t('syncBadToken') : e.status === 403 || e.status === 404 ? t('syncNoPerm') : t('syncOffline'));
+    }
+    render();
+  }
 
   const UI = {
     tab: sessionStorage.getItem('pv.tab') || 'today',
@@ -211,8 +355,8 @@
       <div class="top-r">
         <div class="seg">${['es', 'en'].map(l => `<button class="${S.settings.lang === l ? 'on' : ''}" data-act="lang" data-v="${l}">${l.toUpperCase()}</button>`).join('')}</div>
         <div class="seg"><button class="${!dark ? 'on' : ''}" data-act="theme" data-v="light" aria-label="${t('light')}">☀<span class="hide-m"> ${t('light')}</span></button><button class="${dark ? 'on' : ''}" data-act="theme" data-v="dark" aria-label="${t('dark')}">☾<span class="hide-m"> ${t('dark')}</span></button></div>
-        <button class="pill icon" data-act="export" title="${t('export')}" aria-label="${t('export')}">⤓</button>
-        <button class="pill icon" data-act="import" title="${t('import')}" aria-label="${t('import')}">⤒</button>
+        <button class="pill icon sync-btn" data-state="${syncState}" data-act="openSync" title="${t('syncTitle')}" aria-label="${t('syncTitle')}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4.75 4.75 0 0 1-.5 9.5z"/><path class="sync-arrows" d="M10 13.5l2-2 2 2M12 11.5v4"/></svg><i class="sync-dot"></i></button>
       </div></header>`;
   }
 
@@ -534,7 +678,7 @@
     document.documentElement.lang = S.settings.lang;
     document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', S.settings.theme === 'dark' ? '#111112' : '#ebe9e5'));
     document.title = (S.settings.lang === 'en' ? 'Life Dashboard' : 'Panel de Vida') + ' · ' + t('tab_' + UI.tab);
-    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>`;
+    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>` + (UI.modal === 'sync' ? syncModal() : '');
 
     // 2) entrada escalonada de las tarjetas al cambiar de pestaña
     if (entering) {
@@ -566,6 +710,27 @@
     lastTab = UI.tab; enterDir = 0; popSel = null; newId = null; slide = null;
   }
   const commit = (o) => { save(); render(o); };
+
+  function syncModal() {
+    const on = !!SYNC.token;
+    return `<div class="modal-back" data-act="closeModal"></div>
+    <div class="modal" role="dialog" aria-modal="true" aria-label="${t('syncTitle')}">
+      <div class="card-h"><h3>☁️ ${t('syncTitle')}</h3><span class="end"><button class="circ" data-act="closeModal" aria-label="×">×</button></span></div>
+      <div class="sync-status ${syncState}"><i class="sync-dot"></i><span data-sync-status>${esc(syncStatusText())}</span></div>
+      ${on ? `<p class="muted">${t('syncOnInfo')}</p>
+        <div class="frow"><button class="btn-ink" data-act="syncNow">${t('syncNowBtn')}</button><button class="pill" data-act="disconnect">${t('syncDisconnect')}</button></div>`
+      : `<p class="muted">${t('syncIntro')}</p>
+        <ol class="steps">
+          <li>${t('syncStep1')} <a class="pill" href="https://github.com/settings/tokens/new?scopes=gist&description=Panel%20de%20Vida" target="_blank" rel="noopener">${t('syncStep1Btn')} ↗</a></li>
+          <li>${t('syncStep2')}</li>
+          <li>${t('syncStep3')}</li>
+        </ol>
+        <form class="add" data-form="connect"><input class="grow" type="password" name="token" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn-ink">${t('syncConnect')}</button></form>
+        <p class="hint">${t('syncStep4')}</p>`}
+      <div class="sub-h" style="margin-top:22px"><span>${t('backup')}</span></div>
+      <div class="frow"><button class="pill" data-act="export">⤓ ${t('export')}</button><button class="pill" data-act="import">⤒ ${t('import')}</button></div>
+    </div>`;
+  }
 
   function moveIndicator(prevStyle) {
     const nav = app.querySelector('.tabs'), ind = app.querySelector('.tab-ind'), on = app.querySelector('.tab.on');
@@ -687,6 +852,10 @@
       toast(t('exported'));
     },
     import() { document.getElementById('importFile').click(); },
+    openSync() { UI.modal = 'sync'; render(); },
+    closeModal() { UI.modal = null; render(); },
+    syncNow() { syncNow(); },
+    disconnect() { if (!confirm(t('syncDisconnectQ'))) return; SYNC = {}; saveSync(); setSyncState('off'); render(); },
 
     shiftDay(el) { slide = +el.dataset.v > 0 ? 'swipe-l' : 'swipe-r'; UI.date = addDays(UI.date, +el.dataset.v); render(); },
     goToday() { UI.date = todayISO(); render(); },
@@ -711,7 +880,9 @@
       const doIt = () => {
         const i = arr.findIndex(x => x.id === id);
         if (i > -1) arr.splice(i, 1);
+        S.deleted[id] = Date.now();
         if (list === 'subjects') {
+          S.classes.filter(c => c.subjectId === id).forEach(c => { S.deleted[c.id] = Date.now(); });
           S.classes = S.classes.filter(c => c.subjectId !== id);
           S.tasks.forEach(x => { if (x.subjectId === id) x.subjectId = ''; });
         }
@@ -735,6 +906,7 @@
     openPage(el) { UI.page = el.dataset.v; render(); },
     delPage() {
       if (!confirm(t('delPageQ'))) return;
+      S.deleted[UI.page] = Date.now();
       S.pages = S.pages.filter(p => p.id !== UI.page); UI.page = null; commit();
     },
     fmt(el) {
@@ -769,6 +941,7 @@
   const num = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
   const mk = (arr, o) => { o.id = uid(); arr.push(o); newId = o.id; };
   const FORM = {
+    connect: f => { const tok = (f.token || '').trim(); if (tok.length < 20) return false; connect(tok); return 'async'; },
     schedule: f => mk(S.schedule, { time: f.time || '', title: f.title.trim() }),
     tracker: f => mk(S.trackers, { name: f.name.trim() }),
     habit: f => mk(S.habits, { name: f.name.trim() }),
@@ -789,7 +962,9 @@
     const form = e.target.closest('form[data-form]'); if (!form) return;
     e.preventDefault();
     const name = form.dataset.form, data = Object.fromEntries(new FormData(form));
-    if (FORM[name] && FORM[name](data) !== false) {
+    const res = FORM[name] ? FORM[name](data) : false;
+    if (res === 'async') return;
+    if (res !== false) {
       commit();
       // en el móvil no volvemos a abrir el teclado; en el ordenador sí, para seguir escribiendo
       if (matchMedia('(hover: hover)').matches) {
@@ -870,7 +1045,10 @@
   // guarda una nota a medio escribir si se cierra la app justo en ese momento
   const flush = () => { if (pageTimer) { clearTimeout(pageTimer); pageTimer = null; save(); } };
   window.addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); if (SYNC.dirty) syncNow(); } else syncNow(); });
+  window.addEventListener('online', () => syncNow());
+  setInterval(() => { if (!document.hidden) syncNow(); }, 20000);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.modal) { UI.modal = null; render(); } });
 
   // ---------- importar copia ----------
   document.getElementById('importFile').addEventListener('change', e => {
@@ -895,4 +1073,5 @@
   }, 60000);
 
   render();
+  syncNow();
 })();
