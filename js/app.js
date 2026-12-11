@@ -27,14 +27,15 @@
   };
   const SUBJECT_COLORS = ['#ef8a3d', '#4b8fd8', '#5fb878', '#8c6ad6', '#e98fa6', '#e5b23f', '#5cc2c4', '#e2574c'];
   const PRIO = { high: '#e2574c', medium: '#ef8a3d', low: '#5fb878', none: '#a5a29d' };
-  const TAB_KEYS = ['today', 'uni', 'calendar', 'notebook', 'money'];
+  const TAB_KEYS = ['today', 'uni', 'calendar', 'notebook', 'money', 'media'];
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
   const TAB_ICONS = {
     today: '<path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><circle cx="12" cy="12" r="4"/>',
     uni: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/><path d="M22 9v6"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     notebook: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M10 8h5M10 12h5"/>',
-    money: '<rect x="2.5" y="6" width="19" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v0M18 15.5v0"/>'
+    money: '<rect x="2.5" y="6" width="19" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v0M18 15.5v0"/>',
+    media: '<rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9v6l5-3z"/>'
   };
 
   // ---------- datos ----------
@@ -46,7 +47,7 @@
         theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
       },
       schedule: [], trackers: [], habits: [], reminders: [], log: {},
-      subjects: [], classes: [], tasks: [], events: [], highlights: {}, pages: [],
+      subjects: [], classes: [], tasks: [], events: [], highlights: {}, pages: [], media: [],
       money: { income: [], expenses: [], bills: [], paid: {} },
       deleted: {}, updatedAt: 0, samplesRemoved: true
     };
@@ -89,7 +90,7 @@
     const out = Object.assign({}, base, d);
     out.settings = Object.assign({}, base.settings, d.settings || {});
     out.money = Object.assign({ income: [], expenses: [], bills: [], paid: {} }, d.money || {});
-    ['schedule', 'trackers', 'habits', 'reminders', 'subjects', 'classes', 'tasks', 'events', 'pages'].forEach(k => {
+    ['schedule', 'trackers', 'habits', 'reminders', 'subjects', 'classes', 'tasks', 'events', 'pages', 'media'].forEach(k => {
       if (!Array.isArray(out[k])) out[k] = [];
     });
     if (!out.log || typeof out.log !== 'object') out.log = {};
@@ -186,7 +187,7 @@
       b.forEach(y => m.set(y.id, m.has(y.id) ? pick(m.get(y.id), y) : y));
       return [...m.values()].filter(x => !dead[x.id]);
     };
-    ['schedule', 'trackers', 'habits', 'reminders', 'subjects', 'classes', 'tasks', 'events'].forEach(k => { out[k] = byId(r[k], out[k]); });
+    ['schedule', 'trackers', 'habits', 'reminders', 'subjects', 'classes', 'tasks', 'events', 'media'].forEach(k => { out[k] = byId(r[k], out[k]); });
     out.pages = byId(r.pages, out.pages, (x, y) => ((x.updated || 0) > (y.updated || 0) ? x : y));
     ['income', 'expenses', 'bills'].forEach(k => { out.money[k] = byId(r.money[k] || [], out.money[k] || []); });
     Object.entries(r.money.paid || {}).forEach(([m, ids]) => { out.money.paid[m] = [...new Set([...(out.money.paid[m] || []), ...ids])]; });
@@ -201,7 +202,11 @@
   }
   // el tema y el idioma son de cada dispositivo: no se copian desde la nube
   const adopt = data => { const mine = S.settings; S = normalize(data); S.settings = mine; };
-  const isEditing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+  // mientras escribes o ves un video, no se repinta la app ni se recarga
+  const isEditing = () => {
+    if (document.getElementById('player')?.classList.contains('open')) return true;
+    const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  };
 
   let syncing = false, syncAgain = false, syncTimer = null;
   function scheduleSync() { if (!SYNC.token) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1500); }
@@ -354,7 +359,7 @@
       <div class="brand">${stones(32)}</div>
       <div class="top-title">${t('tab_' + UI.tab)}</div>
       <nav class="tabs" role="tablist"><span class="tab-ind" aria-hidden="true"></span>${TAB_KEYS.map(k => `<button role="tab" aria-selected="${UI.tab === k}" class="tab ${UI.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}">
-        <svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[k]}</svg><span class="tl">${t('tab_' + k)}</span></button>`).join('')}</nav>
+        <svg class="ti" viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[k]}</svg><span class="tl"><span class="tl-l">${t('tab_' + k)}</span><span class="tl-s">${(I18N[S.settings.lang] || I18N.es)['tabS_' + k] || t('tab_' + k)}</span></span></button>`).join('')}</nav>
       <div class="top-r">
         <div class="seg">${['es', 'en'].map(l => `<button class="${S.settings.lang === l ? 'on' : ''}" data-act="lang" data-v="${l}">${l.toUpperCase()}</button>`).join('')}</div>
         <div class="seg"><button class="${!dark ? 'on' : ''}" data-act="theme" data-v="light" aria-label="${t('light')}">☀<span class="hide-m"> ${t('light')}</span></button><button class="${dark ? 'on' : ''}" data-act="theme" data-v="dark" aria-label="${t('dark')}">☾<span class="hide-m"> ${t('dark')}</span></button></div>
@@ -666,8 +671,149 @@
     return head + hero + `<div class="grid g-money mt"><div class="stack">${spendCard}${whereCard}</div><div class="stack">${billsCard}</div><div class="stack">${incomeCard}</div></div>`;
   }
 
+  // ---------- PELIS Y SERIES ----------
+  // Solo se aceptan links http(s). Se reconoce YouTube, Vimeo, Google Drive, Dropbox y links directos a video.
+  const safeUrl = u => (/^https?:\/\/\S+$/i.test((u || '').trim()) ? (u || '').trim() : '');
+  function videoSource(url) {
+    const u = safeUrl(url); if (!u) return null;
+    let m;
+    if ((m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)))
+      return { kind: 'iframe', src: `https://www.youtube-nocookie.com/embed/${m[1]}?playsinline=1&rel=0&autoplay=1`, thumb: `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` };
+    if ((m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/))) return { kind: 'iframe', src: `https://player.vimeo.com/video/${m[1]}?autoplay=1&playsinline=1` };
+    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/))) return { kind: 'iframe', src: `https://drive.google.com/file/d/${m[1]}/preview`, drive: true };
+    if (/dropbox\.com\//i.test(u)) { try { const x = new URL(u); x.searchParams.delete('dl'); x.searchParams.set('raw', '1'); return { kind: 'video', src: x.toString() }; } catch (e) { /* sigue */ } }
+    if (/\.(mp4|m4v|webm|mov|ogv|m3u8)(\?|#|$)/i.test(u)) return { kind: 'video', src: u };
+    return { kind: 'iframe', src: u, unknown: true };
+  }
+  const MEDIA_GRAD = [['#f6c7a3', '#ef8a3d'], ['#f2a5b6', '#8c6ad6'], ['#b9e2c4', '#4b8fd8'], ['#f3d27a', '#e2574c'], ['#a8e0e1', '#5fb878']];
+  const hashIdx = str => [...(str || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % MEDIA_GRAD.length;
+  const curMedia = () => S.media.find(x => x.id === UI.mediaId);
+  const nextEp = m => { const e = m.episodes || []; return e.find(x => !x.watched && safeUrl(x.url)) || e.find(x => safeUrl(x.url)) || null; };
+  function updateStatus(m, movieEnded) {
+    if (m.kind === 'series') {
+      const e = m.episodes || [], w = e.filter(x => x.watched).length;
+      m.status = e.length && w === e.length ? 'seen' : w > 0 ? 'watching' : m.status === 'seen' ? 'watching' : m.status;
+    } else if (movieEnded) m.status = 'seen';
+    m.touched = Date.now();
+  }
+
+  function mediaCard(m) {
+    const eps = m.episodes || [], w = eps.filter(e => e.watched).length;
+    const ep = m.kind === 'series' ? nextEp(m) : null;
+    const canPlay = m.kind === 'series' ? !!ep : !!safeUrl(m.url);
+    const thumb = (videoSource(m.kind === 'series' ? (eps[0] || {}).url : m.url) || {}).thumb;
+    const [c1, c2] = MEDIA_GRAD[hashIdx(m.title)];
+    const prog = m.kind === 'series' ? (eps.length ? w / eps.length : 0) : (m.status === 'seen' ? 1 : m.dur ? (m.pos || 0) / m.dur : 0);
+    return `<div class="media-card">
+      <button class="poster" data-act="mediaOpen" data-id="${m.id}" style="--c1:${c1};--c2:${c2}" aria-label="${esc(m.title)}">
+        ${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : `<span class="initial">${esc(((m.title || '?').trim()[0] || '?').toUpperCase())}</span>`}
+        <span class="badge">${m.kind === 'series' ? '📺 ' + t('k_series') : '🎬 ' + t('k_movie')}</span>
+        ${m.status === 'seen' ? '<span class="seen-badge">✓</span>' : ''}
+        ${prog > 0 && prog < 1 ? `<span class="pbar"><i style="width:${(prog * 100).toFixed(1)}%"></i></span>` : ''}
+      </button>
+      <div class="media-info"><div class="mt-title">${esc(m.title)}</div>
+        <div class="meta">${m.kind === 'series' ? `<span>${t('epsWatched', w, eps.length)}</span>` : ''}<span class="mstat mstat-${m.status}">${t('ms_' + m.status)}</span></div></div>
+      ${canPlay ? `<button class="play-btn" data-act="mediaPlay" data-id="${m.id}" ${ep ? `data-ep="${ep.id}"` : ''} aria-label="${t('play')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>` : ''}
+    </div>`;
+  }
+
+  function vMedia() {
+    const f = UI.mediaFilter || 'all';
+    const list = S.media.slice().sort((a, b) => (b.touched || 0) - (a.touched || 0));
+    const shown = list.filter(m => f === 'all' || m.status === f);
+    const watching = list.filter(m => m.status === 'watching');
+    const top = `<div class="toolbar-row"><div class="seg media-seg">${['all', 'todo', 'watching', 'seen'].map(k => `<button class="${f === k ? 'on' : ''}" data-act="mediaFilter" data-v="${k}">${t('mf_' + k)}</button>`).join('')}</div>
+      <button class="btn-ink add-media-btn" data-act="mediaAdd">＋ ${t('addMediaShort')}</button></div>`;
+    const form = UI.mediaForm ? `<div class="card media-form"><div class="card-h"><h3>${t('addMedia')}</h3><span class="end"><button type="button" class="circ" data-act="mediaAdd" aria-label="×">×</button></span></div>
+      <form data-form="media" class="add col" style="margin-top:0">
+        <input name="title" placeholder="${t('ph_mediaTitle')}" required maxlength="120">
+        <div class="chips">${['movie', 'series'].map(k => `<label class="chip"><input type="radio" name="kind" value="${k}" ${k === 'movie' ? 'checked' : ''}><span>${k === 'movie' ? '🎬' : '📺'} ${t('k_' + k)}</span></label>`).join('')}</div>
+        <input name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${t('ph_mediaUrl')}">
+        <div class="hint" style="margin-top:0">${t('mediaUrlHint')}</div>
+        <button class="btn-ink full">${t('add')}</button></form></div>` : '';
+    const cont = f === 'all' && watching.length ? `<div class="sub-h"><span>▶ ${t('continueW')}</span></div><div class="media-row">${watching.map(mediaCard).join('')}</div>` : '';
+    const grid = shown.length ? `<div class="media-grid">${shown.map(mediaCard).join('')}</div>`
+      : `<div class="card empty-media"><div class="pop-emoji">🍿</div><h3>${t(S.media.length ? 'noMediaFilter' : 'noMedia')}</h3><p class="muted">${t('noMediaHint')}</p>${UI.mediaForm ? '' : `<button class="btn-ink" data-act="mediaAdd">＋ ${t('addMedia')}</button>`}</div>`;
+    return top + form + cont + `<div class="sub-h"><span>${t('myList')}</span><span class="muted">${shown.length}</span></div>` + grid;
+  }
+
+  function mediaModal() {
+    const m = curMedia(); if (!m) return '';
+    const eps = m.episodes || [];
+    return `<div class="modal-back" data-act="closeModal"></div><div class="modal media-modal" role="dialog" aria-modal="true" aria-label="${esc(m.title)}">
+      <div class="card-h"><h3>${m.kind === 'series' ? '📺' : '🎬'} ${t('k_' + m.kind)}</h3><span class="end"><button class="circ" data-act="closeModal" aria-label="×">×</button></span></div>
+      <label class="lab-s">${t('ph_mediaTitle')}</label><input class="field full-in" data-input="mediaTitle" value="${esc(m.title)}" maxlength="120">
+      ${m.kind === 'movie' ? `<label class="lab-s">${t('link')}</label><input class="field full-in" type="url" inputmode="url" autocapitalize="off" spellcheck="false" data-input="mediaUrl" value="${esc(m.url || '')}" placeholder="https://…">` : ''}
+      <div class="sub-h"><span>${t('status')}</span></div>
+      <div class="seg wide-seg">${['todo', 'watching', 'seen'].map(k => `<button class="${m.status === k ? 'on' : ''}" data-act="mediaStatus" data-v="${k}">${t('ms_' + k)}</button>`).join('')}</div>
+      ${m.kind === 'series' ? `<div class="sub-h"><span>${t('episodes')}</span><span class="muted">${t('epsWatched', eps.filter(e => e.watched).length, eps.length)}</span></div>
+        <div class="list">${eps.map((e, i) => `<div class="row ${e.watched ? 'done' : ''}">${check(e.watched, 'epWatched', `data-id="${e.id}"`)}
+          <div class="row-main"><div class="row-title">${esc(e.title || t('episodeN', i + 1))}</div></div>
+          ${safeUrl(e.url) ? `<button class="mini-btn" data-act="mediaPlay" data-id="${m.id}" data-ep="${e.id}">▶ ${t('play')}</button>` : ''}
+          <button class="x" data-act="epDel" data-id="${e.id}" aria-label="${t('del')}">×</button></div>`).join('') || emptyMsg(t('noEpisodes'))}</div>
+        <form class="add col" data-form="episode"><input name="title" placeholder="${t('episodeN', eps.length + 1)} (${t('optional')})" maxlength="120">
+          <div class="frow"><input name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${t('ph_mediaUrl')}" required class="grow"><button class="circ ink" aria-label="${t('add')}">+</button></div></form>`
+      : (safeUrl(m.url) ? `<button class="btn-ink full mt" data-act="mediaPlay" data-id="${m.id}">▶ ${t('play')}</button>` : '')}
+      <div class="frow mt"><button class="pill danger" data-act="mediaDel">🗑 ${t('delMedia')}</button></div>
+    </div>`;
+  }
+
+  // Reproductor: vive fuera de #app para que nada lo interrumpa mientras ves el video
+  const playerEl = document.getElementById('player');
+  let playing = null, lastPosSave = 0;
+  function savePos() {
+    const v = playerEl.querySelector('video');
+    if (v && playing && playing.holder && isFinite(v.duration)) { playing.holder.pos = v.currentTime; playing.holder.dur = v.duration; save(); }
+  }
+  function openPlayer(mid, eid) {
+    const m = S.media.find(x => x.id === mid); if (!m) return;
+    const eps = m.episodes || [];
+    let ep = eid ? eps.find(e => e.id === eid) : null;
+    if (m.kind === 'series' && !ep) ep = nextEp(m);
+    const url = ep ? ep.url : m.url, src = videoSource(url);
+    if (!src) { toast(t('noLink')); return; }
+    if (playing) savePos();
+    const holder = ep || m, idx = ep ? eps.indexOf(ep) : -1, next = ep ? eps.slice(idx + 1).find(e => safeUrl(e.url)) : null;
+    playing = { mid, holder };
+    if (m.status === 'todo') m.status = 'watching';
+    m.touched = Date.now(); save();
+    const title = ep ? `${m.title} · ${ep.title || t('episodeN', idx + 1)}` : m.title;
+    playerEl.innerHTML = `<div class="pl-back" data-pl="close"></div><div class="pl" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="pl-top"><button class="circ" data-pl="close" aria-label="×">✕</button><div class="pl-title">${esc(title)}</div>
+        <a class="pill" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ <span class="hide-m">${t('openNew')}</span></a></div>
+      <div class="pl-stage">${src.kind === 'video'
+        ? `<video src="${esc(src.src)}" controls playsinline autoplay preload="metadata"></video>`
+        : `<iframe src="${esc(src.src)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
+      <div class="pl-bottom"><span class="muted sm pl-note">${src.drive ? t('driveHint') : src.unknown ? t('unknownHint') : ''}</span>
+        ${next ? `<button class="btn-ink" data-pl="next" data-ep="${next.id}">${t('nextEp')} ▶</button>` : ''}</div></div>`;
+    playerEl.classList.add('open'); document.body.classList.add('no-scroll');
+    const v = playerEl.querySelector('video');
+    if (v) {
+      v.addEventListener('loadedmetadata', () => { if (holder.pos && holder.pos < v.duration - 10) v.currentTime = holder.pos; });
+      v.addEventListener('timeupdate', () => { const n = Date.now(); if (n - lastPosSave > 15000) { lastPosSave = n; savePos(); } });
+      v.addEventListener('pause', savePos);
+      v.addEventListener('ended', () => {
+        holder.pos = 0; if (ep) ep.watched = true; updateStatus(m, !ep); save();
+        toast(next ? t('epDone') : '🎉 ' + t('finished'));
+      });
+      v.addEventListener('error', () => { const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('videoErr'); });
+    }
+  }
+  function closePlayer() {
+    if (!playerEl.classList.contains('open')) return;
+    savePos(); playing = null;
+    playerEl.classList.remove('open'); document.body.classList.remove('no-scroll');
+    setTimeout(() => { if (!playerEl.classList.contains('open')) playerEl.innerHTML = ''; }, 350);
+    render();
+  }
+  playerEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-pl]'); if (!b) return;
+    if (b.dataset.pl === 'close') closePlayer();
+    else if (b.dataset.pl === 'next' && playing) openPlayer(playing.mid, b.dataset.ep);
+  });
+
   // ---------- render ----------
-  const VIEWS = { today: vToday, uni: vUni, calendar: vCalendar, notebook: vNotebook, money: vMoney };
+  const VIEWS = { today: vToday, uni: vUni, calendar: vCalendar, notebook: vNotebook, money: vMoney, media: vMedia };
   const app = document.getElementById('app');
   let lastTab = null, enterDir = 0, popSel = null, newId = null, prevPct = null, slide = null;
   function render(opts = {}) {
@@ -681,11 +827,11 @@
     document.documentElement.lang = S.settings.lang;
     document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', S.settings.theme === 'dark' ? '#111112' : '#ebe9e5'));
     document.title = (S.settings.lang === 'en' ? 'Life Dashboard' : 'Panel de Vida') + ' · ' + t('tab_' + UI.tab);
-    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>` + (UI.modal === 'sync' ? syncModal() : '');
+    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>` + (UI.modal === 'sync' ? syncModal() : '') + (UI.modal === 'media' ? mediaModal() : '');
 
     // 2) entrada escalonada de las tarjetas al cambiar de pestaña
     if (entering) {
-      app.querySelectorAll('main .card, main .day, main .week-col').forEach((el, i) => { el.style.animationDelay = Math.min(i * 40, 480) + 'ms'; });
+      app.querySelectorAll('main .card, main .day, main .week-col, main .media-card').forEach((el, i) => { el.style.animationDelay = Math.min(i * 40, 480) + 'ms'; });
     }
     if (slide && !REDUCED.matches) app.querySelectorAll('[data-swipe]').forEach(z => z.classList.add(slide));
     moveIndicator(indPrev);
@@ -858,6 +1004,30 @@
     openSync() { UI.modal = 'sync'; render(); },
     closeModal() { UI.modal = null; render(); },
     syncNow() { syncNow(); },
+    mediaFilter(el) { UI.mediaFilter = el.dataset.v; render(); },
+    mediaAdd() {
+      UI.mediaForm = !UI.mediaForm; render();
+      if (UI.mediaForm) setTimeout(() => document.querySelector('form[data-form="media"] input[name=title]')?.focus(), 60);
+    },
+    mediaOpen(el) { UI.mediaId = el.dataset.id; UI.modal = 'media'; render(); },
+    mediaPlay(el) { openPlayer(el.dataset.id, el.dataset.ep); },
+    mediaStatus(el) {
+      const m = curMedia(); if (!m) return;
+      m.status = el.dataset.v;
+      if (m.kind === 'series' && m.status === 'seen') m.episodes.forEach(e => { e.watched = true; });
+      if (m.kind === 'series' && m.status === 'todo') m.episodes.forEach(e => { e.watched = false; });
+      m.touched = Date.now(); commit();
+    },
+    epWatched(el) { const m = curMedia(), e = m && m.episodes.find(x => x.id === el.dataset.id); if (e) { e.watched = !e.watched; updateStatus(m); commit(); } },
+    epDel(el) {
+      const m = curMedia(); if (!m) return;
+      const go = () => { m.episodes = m.episodes.filter(x => x.id !== el.dataset.id); updateStatus(m); commit(); };
+      const row = el.closest('.row'); if (row && !REDUCED.matches) { row.classList.add('row-out'); setTimeout(go, 230); } else go();
+    },
+    mediaDel() {
+      const m = curMedia(); if (!m || !confirm(t('delMediaQ'))) return;
+      S.media = S.media.filter(x => x.id !== m.id); S.deleted[m.id] = Date.now(); UI.modal = null; commit();
+    },
     disconnect() { if (!confirm(t('syncDisconnectQ'))) return; SYNC = {}; saveSync(); setSyncState('off'); render(); },
 
     shiftDay(el) { slide = +el.dataset.v > 0 ? 'swipe-l' : 'swipe-r'; UI.date = addDays(UI.date, +el.dataset.v); render(); },
@@ -944,6 +1114,22 @@
   const num = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
   const mk = (arr, o) => { o.id = uid(); arr.push(o); newId = o.id; };
   const FORM = {
+    media: f => {
+      const title = (f.title || '').trim(), url = safeUrl(f.url);
+      if (!title) return false;
+      if ((f.url || '').trim() && !url) { toast(t('badUrl')); return false; }
+      const kind = f.kind === 'series' ? 'series' : 'movie';
+      const o = { title, kind, url: kind === 'movie' ? url : '', episodes: [], status: 'todo', touched: Date.now() };
+      if (kind === 'series' && url) o.episodes.push({ id: uid(), title: '', url, watched: false });
+      mk(S.media, o); UI.mediaForm = false;
+    },
+    episode: f => {
+      const m = curMedia(), url = safeUrl(f.url);
+      if (!m) return false;
+      if (!url) { toast(t('badUrl')); return false; }
+      m.episodes.push({ id: uid(), title: (f.title || '').trim(), url, watched: false });
+      updateStatus(m); newId = m.episodes[m.episodes.length - 1].id;
+    },
     connect: f => { const tok = (f.token || '').trim(); if (tok.length < 20) return false; connect(tok); return 'async'; },
     schedule: f => mk(S.schedule, { time: f.time || '', title: f.title.trim() }),
     tracker: f => mk(S.trackers, { name: f.name.trim() }),
@@ -1039,6 +1225,12 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.dataset && el.dataset.input === 'dayLabel') render();
+    if (el.dataset && (el.dataset.input === 'mediaTitle' || el.dataset.input === 'mediaUrl')) {
+      const m = curMedia(); if (!m) return;
+      if (el.dataset.input === 'mediaTitle') { if (el.value.trim()) m.title = el.value.trim(); }
+      else { const u = el.value.trim(); if (u && !safeUrl(u)) { toast(t('badUrl')); return; } m.url = safeUrl(u); }
+      m.touched = Date.now(); commit();
+    }
   });
   document.addEventListener('keydown', e => {
     // Enter en el título de la página salta al texto
@@ -1051,7 +1243,12 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); if (SYNC.dirty) syncNow(); } else syncNow(); });
   window.addEventListener('online', () => syncNow());
   setInterval(() => { if (!document.hidden) syncNow(); }, 20000);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && UI.modal) { UI.modal = null; render(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (playerEl.classList.contains('open')) closePlayer();
+    else if (UI.modal) { UI.modal = null; render(); }
+  });
+  window.addEventListener('pagehide', savePos);
 
   // ---------- importar copia ----------
   document.getElementById('importFile').addEventListener('change', e => {
