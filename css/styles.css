@@ -789,3 +789,5 @@ body.no-scroll { overflow: hidden; }
   .pl-stage { border-radius: 12px; }
   .pl-bottom { flex-wrap: wrap; padding-bottom: env(safe-area-inset-bottom); }
 }
+.pl-msg { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: #fff; }
+.pl-msg p { max-width: 520px; margin: 0; color: rgba(255, 255, 255, .7); line-height: 1.5; }

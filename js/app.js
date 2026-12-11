@@ -677,6 +677,8 @@
   function videoSource(url) {
     const u = safeUrl(url); if (!u) return null;
     let m;
+    // .mpd = transmisión fragmentada de una web de streaming, no un archivo de video: el navegador solo lo descargaría
+    if (/\.mpd(\?|#|$)/i.test(u)) return { kind: 'none' };
     if ((m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)))
       return { kind: 'iframe', src: `https://www.youtube-nocookie.com/embed/${m[1]}?playsinline=1&rel=0&autoplay=1`, thumb: `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` };
     if ((m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/))) return { kind: 'iframe', src: `https://player.vimeo.com/video/${m[1]}?autoplay=1&playsinline=1` };
@@ -781,7 +783,9 @@
     playerEl.innerHTML = `<div class="pl-back" data-pl="close"></div><div class="pl" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="pl-top"><button class="circ" data-pl="close" aria-label="×">✕</button><div class="pl-title">${esc(title)}</div>
         <a class="pill" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ <span class="hide-m">${t('openNew')}</span></a></div>
-      <div class="pl-stage">${src.kind === 'video'
+      <div class="pl-stage">${src.kind === 'none'
+        ? `<div class="pl-msg"><div style="font-size:40px">🚫</div><b>${t('mpdTitle')}</b><p>${t('mpdHint')}</p></div>`
+        : src.kind === 'video'
         ? `<video src="${esc(src.src)}" controls playsinline autoplay preload="metadata"></video>`
         : `<iframe src="${esc(src.src)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
       <div class="pl-bottom"><span class="muted sm pl-note">${src.drive ? t('driveHint') : src.unknown ? t('unknownHint') : ''}</span>

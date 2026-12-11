@@ -2,6 +2,7 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    mpdTitle: 'Este link no es un archivo de video', mpdHint: 'Es una transmisión temporal de una página de streaming (termina en .mpd) y el navegador solo intenta descargarla. Si el video es tuyo, súbelo a Google Drive, YouTube (oculto) o Dropbox y pega ese link.',
     tab_media: 'Pelis y series', tabS_media: 'Pelis',
     addMedia: 'Agregar película o serie', addMediaShort: 'Agregar', ph_mediaTitle: 'Nombre',
     k_movie: 'Película', k_series: 'Serie', ph_mediaUrl: 'Link del video (https://…)',
@@ -77,6 +78,7 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    mpdTitle: 'This link is not a video file', mpdHint: 'It is a temporary stream from a streaming site (ends in .mpd), and the browser can only download it. If the video is yours, upload it to Google Drive, YouTube (unlisted) or Dropbox and paste that link.',
     tab_media: 'Movies & shows', tabS_media: 'Movies',
     addMedia: 'Add a movie or show', addMediaShort: 'Add', ph_mediaTitle: 'Name',
     k_movie: 'Movie', k_series: 'Show', ph_mediaUrl: 'Video link (https://…)',
