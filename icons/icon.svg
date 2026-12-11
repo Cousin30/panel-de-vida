@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs><radialGradient id="bg" cx="30%" cy="20%" r="90%"><stop offset="0" stop-color="#faf8f4"/><stop offset="1" stop-color="#e6e2db"/></radialGradient></defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="translate(76 70) scale(3)">
+    <ellipse cx="60" cy="112" rx="40" ry="4" fill="#000" opacity=".08"/>
+    <ellipse cx="60" cy="100" rx="44" ry="13" fill="#7cc48f"/><ellipse cx="54" cy="96" rx="26" ry="5" fill="#fff" opacity=".22"/>
+    <ellipse cx="62" cy="80" rx="33" ry="11" fill="#f2a5b6"/><ellipse cx="56" cy="76" rx="18" ry="4" fill="#fff" opacity=".25"/>
+    <ellipse cx="58" cy="61" rx="25" ry="9.5" fill="#f4a067"/><ellipse cx="53" cy="58" rx="13" ry="3.4" fill="#fff" opacity=".25"/>
+    <ellipse cx="61" cy="45" rx="17" ry="7.5" fill="#f6c7a3"/><ellipse cx="57" cy="42.5" rx="8" ry="2.6" fill="#fff" opacity=".3"/>
+    <ellipse cx="59" cy="32" rx="10" ry="5.5" fill="#d9d2c6"/>
+  </g>
+</svg>
