@@ -38,43 +38,43 @@
   };
 
   // ---------- datos ----------
+  // El panel empieza vacío: sin datos de ejemplo
   function defaults() {
-    const t = todayISO();
-    const s1 = uid(), s2 = uid(), s3 = uid();
     return {
       settings: {
         lang: 'es', waterGoal: 8,
         theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
       },
-      schedule: [
-        ['07:00', 'Despertar, lavar cara y dientes'], ['07:30', 'Desayuno'], ['08:30', 'Clases'],
-        ['14:00', 'Comida'], ['16:00', 'Estudio'], ['19:00', 'Gimnasio'], ['21:00', 'Cena'], ['23:00', 'Dormir']
-      ].map(([time, title]) => ({ id: uid(), time, title })),
-      trackers: ['Vitaminas', 'Leer 20 min', 'Meditar'].map(name => ({ id: uid(), name })),
-      habits: ['Levantarme a las 7', 'Sin celular 1 h antes de dormir', 'Estudiar 2 h'].map(name => ({ id: uid(), name })),
-      reminders: [],
-      log: {},
-      subjects: [
-        { id: s1, name: 'Matemáticas', color: '#ef8a3d' },
-        { id: s2, name: 'Programación', color: '#4b8fd8' },
-        { id: s3, name: 'Economía', color: '#5fb878' }
-      ],
-      classes: [
-        { id: uid(), subjectId: s1, day: 0, start: '09:00', end: '11:00', room: 'A-12' },
-        { id: uid(), subjectId: s2, day: 1, start: '11:00', end: '13:00', room: 'Lab 3' },
-        { id: uid(), subjectId: s3, day: 3, start: '09:00', end: '11:00', room: 'B-04' }
-      ],
-      tasks: [
-        { id: uid(), title: 'Repasar tema 3', date: t, time: '17:00', priority: 'medium', type: 'task', subjectId: s1, done: false },
-        { id: uid(), title: 'Práctica de bucles', date: addDays(t, 3), time: '23:59', priority: 'high', type: 'assign', subjectId: s2, done: false },
-        { id: uid(), title: 'Parcial', date: addDays(t, 6), time: '09:00', priority: 'high', type: 'exam', subjectId: s3, done: false }
-      ],
-      events: [],
-      highlights: {},
-      pages: [{ id: uid(), title: 'Ideas', html: '<p>Esta es tu primera página. Escribe lo que quieras: apuntes, ideas, listas…</p>', updated: Date.now() }],
+      schedule: [], trackers: [], habits: [], reminders: [], log: {},
+      subjects: [], classes: [], tasks: [], events: [], highlights: {}, pages: [],
       money: { income: [], expenses: [], bills: [], paid: {} },
-      deleted: {}, updatedAt: 0
+      deleted: {}, updatedAt: 0, samplesRemoved: true
     };
+  }
+
+  // Las primeras versiones traían datos de ejemplo. Esto los quita una sola vez,
+  // tocando solo lo que es idéntico al ejemplo (lo que tú agregaste o cambiaste se queda).
+  function removeSamples() {
+    if (S.samplesRemoved) return false;
+    const gone = [];
+    const drop = (arr, test) => arr.filter(x => (test(x) ? (gone.push(x.id), false) : true));
+    const SCHED = ['07:00|Despertar, lavar cara y dientes', '07:30|Desayuno', '08:30|Clases', '14:00|Comida', '16:00|Estudio', '19:00|Gimnasio', '21:00|Cena', '23:00|Dormir'];
+    S.schedule = drop(S.schedule, x => SCHED.includes(x.time + '|' + x.title));
+    S.trackers = drop(S.trackers, x => ['Vitaminas', 'Leer 20 min', 'Meditar'].includes(x.name));
+    S.habits = drop(S.habits, x => ['Levantarme a las 7', 'Sin móvil 1 h antes de dormir', 'Sin celular 1 h antes de dormir', 'Estudiar 2 h'].includes(x.name));
+    const SUBJ = ['Matemáticas|#ef8a3d', 'Programación|#4b8fd8', 'Economía|#5fb878'];
+    const sampleSubj = S.subjects.filter(s => SUBJ.includes(s.name + '|' + s.color)).map(s => s.id);
+    const CLS = ['0|09:00|11:00|A-12', '1|11:00|13:00|Lab 3', '3|09:00|11:00|B-04'];
+    S.classes = drop(S.classes, c => sampleSubj.includes(c.subjectId) && CLS.includes([c.day, c.start, c.end, c.room].join('|')));
+    const TASKS = ['Repasar tema 3|17:00|task', 'Práctica de bucles|23:59|assign', 'Parcial|09:00|exam'];
+    S.tasks = drop(S.tasks, x => TASKS.includes([x.title, x.time, x.type].join('|')) && (!x.subjectId || sampleSubj.includes(x.subjectId)));
+    // una asignatura de ejemplo solo se borra si ya no tiene clases ni tareas tuyas
+    S.subjects = drop(S.subjects, s => sampleSubj.includes(s.id) && !S.classes.some(c => c.subjectId === s.id) && !S.tasks.some(x => x.subjectId === s.id));
+    S.pages = drop(S.pages, p => p.title === 'Ideas' && p.html === '<p>Esta es tu primera página. Escribe lo que quieras: apuntes, ideas, listas…</p>');
+    const now = Date.now();
+    gone.forEach(id => { S.deleted[id] = now; });
+    S.samplesRemoved = true;
+    return true;
   }
 
   function load() {
@@ -96,6 +96,7 @@
     if (!out.highlights || typeof out.highlights !== 'object') out.highlights = {};
     if (!out.deleted || typeof out.deleted !== 'object') out.deleted = {}; // ids borrados, para que no "resuciten" al sincronizar
     out.updatedAt = Number(d.updatedAt) || 0;
+    out.samplesRemoved = !!d.samplesRemoved;
     return out;
   }
 
@@ -217,6 +218,7 @@
         // la nube trae cambios hechos en otro dispositivo
         if (SYNC.dirty) { S = Object.assign(merge(remote, S), { settings: S.settings, updatedAt: Date.now() }); writeLocal(); await push(); }
         else { adopt(remote); SYNC.lastRemoteAt = remote.updatedAt; writeLocal(); saveSync(); }
+        if (removeSamples()) { writeLocal(); save(); }
         render();
       }
       SYNC.lastAt = Date.now(); saveSync(); setSyncState('ok');
@@ -236,6 +238,7 @@
       if (remote) {
         if (confirm(t('syncUseCloudQ'))) { adopt(remote); SYNC.lastRemoteAt = remote.updatedAt; SYNC.dirty = false; writeLocal(); }
         else { S = Object.assign(merge(remote, S), { settings: S.settings, updatedAt: Date.now() }); writeLocal(); await push(); }
+        if (removeSamples()) save();
       } else await push();
       SYNC.lastAt = Date.now(); saveSync(); setSyncState('ok');
       toast(t('syncConnected'));
@@ -1091,6 +1094,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   setInterval(checkUpdate, 5 * 60000);
 
+  if (removeSamples()) save();
   render();
   syncNow();
   checkUpdate();
