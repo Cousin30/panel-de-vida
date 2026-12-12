@@ -1195,3 +1195,19 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
 .pl-note .pl-retry { margin-left: 8px; padding: 4px 10px; font-size: 12px; background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .2); }
 .pl-why { margin-top: 6px; color: #f4a067; font-size: 12.5px; line-height: 1.45; max-width: 900px; }
 .pl-tech { margin-top: 4px; font-size: 11px; color: rgba(255, 255, 255, .45); font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+
+/* eliminar episodio */
+.ep-del {
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--muted);
+  opacity: .55; transition: opacity .2s, background .2s, color .2s, transform .15s;
+}
+.ep-del svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ep:hover .ep-del, .ep-del:focus-visible { opacity: 1; }
+.ep-del:hover { background: rgba(226, 87, 76, .12); color: var(--red); }
+.ep-del:active { transform: scale(.88); }
+@media (hover: none) { .ep-del { opacity: .8; } }
+.ep .row-out, .ep.row-out { animation: rowOut .23s ease-in forwards; }
+.toast-act { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; }
+.toast-act button { padding: 6px 14px; border-radius: 99px; font-weight: 700; background: rgba(128, 128, 128, .25); color: inherit; }
+.toast-act button:hover { background: rgba(128, 128, 128, .4); }
+.toast-act { animation: toastIn .45s cubic-bezier(.34, 1.56, .64, 1), toastOut .3s ease-in 5.7s forwards; }

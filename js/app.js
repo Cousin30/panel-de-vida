@@ -860,7 +860,7 @@
         </div>
         <div class="ep-act">${UI.mediaEdit
           ? `<button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="-1" ${i ? '' : 'disabled'} aria-label="↑">↑</button><button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="1" ${i < eps.length - 1 ? '' : 'disabled'} aria-label="↓">↓</button><button class="x" data-act="epDel" data-id="${e.id}" aria-label="${t('del')}">×</button>`
-          : check(e.watched, 'epWatched', `data-id="${e.id}"`)}</div>
+          : check(e.watched, 'epWatched', `data-id="${e.id}"`) + `<button class="ep-del" data-act="epDel" data-id="${e.id}" title="${t('delEpisode')}" aria-label="${t('delEpisode')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>`}</div>
       </div>`;
     }).join('');
     return hero + edit + `<div class="eps-h"><h3>${t('episodes')}</h3><span class="muted">${t('nSeen', w)} / ${eps.length}</span>
@@ -1411,6 +1411,14 @@
     toast(S.settings.lang === 'en' ? 'Day complete! 🎉' : '¡Día completo! 🎉');
   }
 
+  function toastAction(msg, label, fn) {
+    document.querySelectorAll('.toast').forEach(x => x.remove());
+    const el = document.createElement('div');
+    el.className = 'toast toast-act'; el.innerHTML = `<span>${esc(msg)}</span><button>${esc(label)}</button>`;
+    el.querySelector('button').onclick = () => { el.remove(); fn(); };
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 6000);
+  }
   function toast(msg) {
     const el = document.createElement('div');
     el.className = 'toast'; el.textContent = msg;
@@ -1488,8 +1496,18 @@
     epWatched(el) { const m = curMedia(), e = m && m.episodes.find(x => x.id === el.dataset.id); if (e) { e.watched = !e.watched; updateStatus(m); commit(); } },
     epDel(el) {
       const m = curMedia(); if (!m) return;
-      const go = () => { m.episodes = m.episodes.filter(x => x.id !== el.dataset.id); updateStatus(m); commit(); };
-      const row = el.closest('.row'); if (row && !REDUCED.matches) { row.classList.add('row-out'); setTimeout(go, 230); } else go();
+      const i = m.episodes.findIndex(x => x.id === el.dataset.id); if (i < 0) return;
+      const ep = m.episodes[i], name = ep.title || t('episodeN', i + 1);
+      if (!confirm(t('delEpisodeQ', name))) return;
+      const go = () => {
+        m.episodes.splice(i, 1); updateStatus(m); commit();
+        // se puede deshacer durante unos segundos
+        toastAction(t('epDeleted', name), t('undo'), () => {
+          const mm = S.media.find(x => x.id === m.id); if (!mm || mm.episodes.some(x => x.id === ep.id)) return;
+          mm.episodes.splice(Math.min(i, mm.episodes.length), 0, ep); updateStatus(mm); newId = ep.id; commit();
+        });
+      };
+      const row = el.closest('.ep, .row'); if (row && !REDUCED.matches) { row.classList.add('row-out'); setTimeout(go, 230); } else go();
     },
     mediaDel() {
       const m = curMedia(); if (!m || !confirm(t('delMediaQ'))) return;
