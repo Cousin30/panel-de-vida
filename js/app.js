@@ -679,7 +679,8 @@
 
   // ---------- PELIS Y SERIES ----------
   // Solo se aceptan links http(s). Se reconoce YouTube, Vimeo, Google Drive, Dropbox y links directos a video.
-  const safeUrl = u => (/^https?:\/\/\S+$/i.test((u || '').trim()) ? (u || '').trim() : '');
+  // los espacios (por ejemplo en carpetas como «Better Call Saul T6») se convierten en %20
+  const safeUrl = u => { const v = (u || '').trim().replace(/ /g, '%20'); return /^https?:\/\/\S+$/i.test(v) ? v : ''; };
   function videoSource(url) {
     const u = safeUrl(url); if (!u) return null;
     let m;
