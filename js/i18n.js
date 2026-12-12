@@ -2,6 +2,7 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    fromStart: 'Desde el inicio', resumingAt: 'Siguiendo desde {0}', driveFallback: 'Este video se abrió con el reproductor de Drive (por su formato o tamaño): ahí no se puede recordar el minuto. Si lo pasas a .mp4, se abrirá con el del panel.',
     catalog: 'Catálogo', epShort: 'E{0}', nEps: '{0} episodios', nSeen: '{0} vistos', youAreAt: 'Vas en', continueEp: 'Continuar E{0}', playEp: 'Ver E{0}', continue: 'Continuar', watchAgain: 'Ver de nuevo', minLeft: 'Quedan {0} min', minutes: '{0} min', edit: 'Editar', done: 'Listo', addEpisode: 'Agregar episodio', nowHere: 'Vas aquí', seenTag: 'Visto', rowSeries: 'Series', rowMovies: 'Películas', rowSeen: 'Ya vistas', moreInfo: 'Más info',
     upNext: 'Sigue en 5 segundos', playNow: 'Ver ahora', cancel: 'Cancelar', speed: 'Velocidad', volume: 'Volumen', fullscreen: 'Pantalla completa',
     mpdTitle: 'Este link no es un archivo de video', mpdHint: 'Es una transmisión temporal de una página de streaming (termina en .mpd) y el navegador solo intenta descargarla. Si el video es tuyo, súbelo a Google Drive, YouTube (oculto) o Dropbox y pega ese link.',
@@ -80,6 +81,7 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    fromStart: 'From the start', resumingAt: 'Resuming from {0}', driveFallback: 'This video opened in the Drive player (because of its format or size): it cannot remember your position there. Convert it to .mp4 to use the panel player.',
     catalog: 'Catalog', epShort: 'E{0}', nEps: '{0} episodes', nSeen: '{0} watched', youAreAt: 'You are on', continueEp: 'Continue E{0}', playEp: 'Play E{0}', continue: 'Continue', watchAgain: 'Watch again', minLeft: '{0} min left', minutes: '{0} min', edit: 'Edit', done: 'Done', addEpisode: 'Add episode', nowHere: 'You are here', seenTag: 'Watched', rowSeries: 'Shows', rowMovies: 'Movies', rowSeen: 'Watched', moreInfo: 'More info',
     upNext: 'Up next in 5 seconds', playNow: 'Play now', cancel: 'Cancel', speed: 'Speed', volume: 'Volume', fullscreen: 'Full screen',
     mpdTitle: 'This link is not a video file', mpdHint: 'It is a temporary stream from a streaming site (ends in .mpd), and the browser can only download it. If the video is yours, upload it to Google Drive, YouTube (unlisted) or Dropbox and paste that link.',

@@ -27,6 +27,11 @@
   };
   const SUBJECT_COLORS = ['#ef8a3d', '#4b8fd8', '#5fb878', '#8c6ad6', '#e98fa6', '#e5b23f', '#5cc2c4', '#e2574c'];
   const PRIO = { high: '#e2574c', medium: '#ef8a3d', low: '#5fb878', none: '#a5a29d' };
+  const TV_RE = /SmartTV|SMART-TV|Tizen|Web0S|WebOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android TV|CrKey|VIDAA|Roku|Opera TV/i;
+  const tvParam = new URLSearchParams(location.search).get('tv');
+  if (tvParam !== null) { try { localStorage.setItem('pv.tv', tvParam === '0' ? '0' : '1'); } catch (e) { /* nada */ } }
+  const tvStored = (() => { try { return localStorage.getItem('pv.tv'); } catch (e) { return null; } })();
+  const tvMode = tvStored ? tvStored === '1' : TV_RE.test(navigator.userAgent);
   const TAB_KEYS = ['today', 'uni', 'calendar', 'notebook', 'money', 'media'];
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
   const TAB_ICONS = {
@@ -682,7 +687,7 @@
     if ((m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)))
       return { kind: 'iframe', src: `https://www.youtube-nocookie.com/embed/${m[1]}?playsinline=1&rel=0&autoplay=1`, thumb: `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` };
     if ((m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/))) return { kind: 'iframe', src: `https://player.vimeo.com/video/${m[1]}?autoplay=1&playsinline=1` };
-    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/))) return { kind: 'video', src: `https://drive.google.com/uc?export=download&id=${m[1]}`, fallback: `https://drive.google.com/file/d/${m[1]}/preview`, thumb: `https://drive.google.com/thumbnail?id=${m[1]}&sz=w640`, drive: true };
+    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/))) return { kind: 'video', src: `https://drive.usercontent.google.com/download?id=${m[1]}&export=download&confirm=t`, fallback: `https://drive.google.com/file/d/${m[1]}/preview`, thumb: `https://drive.google.com/thumbnail?id=${m[1]}&sz=w640`, drive: true };
     if (/dropbox\.com\//i.test(u)) { try { const x = new URL(u); x.searchParams.delete('dl'); x.searchParams.set('raw', '1'); return { kind: 'video', src: x.toString() }; } catch (e) { /* sigue */ } }
     if (/\.(mp4|m4v|webm|mov|ogv|m3u8)(\?|#|$)/i.test(u)) return { kind: 'video', src: u };
     return { kind: 'iframe', src: u, unknown: true };
@@ -837,9 +842,23 @@
   // Reproductor: vive fuera de #app para que nada lo interrumpa mientras ves el video
   const playerEl = document.getElementById('player');
   let playing = null, lastPosSave = 0;
-  function savePos() {
+  // light = guardado rápido mientras ves (se sube a la nube cada 30 s); sin light = guardado normal (pausa, cerrar, salir)
+  function savePos(light) {
     const v = playerEl.querySelector('video');
-    if (v && playing && playing.holder && isFinite(v.duration)) { playing.holder.pos = v.currentTime; playing.holder.dur = v.duration; save(); }
+    if (!(v && playing && playing.holder && isFinite(v.duration) && v.currentTime > 1)) return;
+    playing.holder.pos = v.currentTime; playing.holder.dur = v.duration;
+    if (light === true) {
+      S.updatedAt = Date.now(); SYNC.dirty = true; saveSync(); writeLocal();
+      if (SYNC.token) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 30000); }
+    } else save();
+  }
+  // pantalla completa al darle play (en el iPhone el reproductor ya ocupa toda la pantalla)
+  function goFull() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    try {
+      if (playerEl.requestFullscreen) playerEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      else if (playerEl.webkitRequestFullscreen) playerEl.webkitRequestFullscreen();
+    } catch (e) { /* no permitido: se queda a pantalla de la ventana */ }
   }
   // // Reproductor propio del panel (para .mp4, Dropbox y Google Drive). YouTube y Vimeo usan el suyo dentro del mismo marco.
   const PSET_K = 'pv.player';
@@ -882,14 +901,16 @@
       ? `<div class="pl-stage"><div class="pl-msg"><div style="font-size:40px">🚫</div><b>${t('mpdTitle')}</b><p>${t('mpdHint')}</p></div></div>`
       : src.kind === 'video' ? vpShell(next, nextTitle)
       : `<div class="pl-stage">${iframeFor(src.src)}</div>`;
-    playerEl.innerHTML = `<div class="pl-back" data-pl="close"></div><div class="pl" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-      <div class="pl-top"><button class="circ" data-pl="close" aria-label="×">✕</button><div class="pl-title">${esc(title)}</div>
+    playerEl.innerHTML = `<div class="pl-back" data-pl="close"></div><div class="pl ${src.kind === 'video' ? 'immersive' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="pl-top"><button class="circ" data-pl="close" aria-label="×">✕</button>
+        <div class="pl-head"><div class="pl-title">${esc(title)}</div><div class="pl-note">${src.unknown ? t('unknownHint') : ''}</div></div>
+        ${next ? `<button class="pill pl-next" data-pl="next" data-ep="${next.id}">${t('nextEp')} ▶</button>` : ''}
         <a class="pill" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ <span class="hide-m">${t('openNew')}</span></a></div>
-      ${stage}
-      <div class="pl-bottom"><span class="muted sm pl-note">${src.unknown ? t('unknownHint') : ''}</span>
-        ${next ? `<button class="btn-ink" data-pl="next" data-ep="${next.id}">${t('nextEp')} ▶</button>` : ''}</div></div>`;
+      ${stage}</div>`;
     playerEl.classList.add('open'); document.body.classList.add('no-scroll');
+    goFull();
     if (src.kind === 'video') initVideo(src, holder, m, ep, next, title);
+    else playerEl.querySelector('[data-pl=close]')?.focus({ preventScroll: true });
   }
   const iframeFor = s => `<iframe src="${esc(s)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
 
@@ -899,6 +920,7 @@
       <video playsinline webkit-playsinline preload="auto"></video>
       <div class="vp-shade"></div>
       <div class="vp-spin" aria-hidden="true"></div>
+      <div class="vp-resume" hidden><span></span><button class="pill" data-vp="restart">⟲ ${t('fromStart')}</button></div>
       <div class="vp-ripple vp-rl"><span>«  10 s</span></div><div class="vp-ripple vp-rr"><span>10 s  »</span></div>
       <button class="vp-center" data-vp="toggle" aria-label="${t('play')}">${IC.play}</button>
       ${next ? `<div class="vp-next" hidden><div class="muted sm">${t('upNext')}</div><b>${esc(nextTitle)}</b>
@@ -967,21 +989,25 @@
     const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     const toggleFs = () => {
       if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else if (st.requestFullscreen) st.requestFullscreen().catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen());
-      else if (st.webkitRequestFullscreen) st.webkitRequestFullscreen();
+      else if (playerEl.requestFullscreen) playerEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen());
+      else if (playerEl.webkitRequestFullscreen) playerEl.webkitRequestFullscreen();
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone: pantalla completa nativa
     };
     playing.api = { toggle, seekBy, toggleFs, v, showCtrl, vol: d => { v.muted = false; v.volume = Math.max(0, Math.min(1, v.volume + d)); }, mute: () => { v.muted = !v.muted; } };
 
     // eventos del video
     v.addEventListener('loadedmetadata', () => {
-      if (holder.pos && holder.pos < v.duration - 10) v.currentTime = holder.pos;
+      if (holder.pos && holder.pos < v.duration - 10) {
+        v.currentTime = holder.pos;
+        const box = $('.vp-resume'); box.querySelector('span').textContent = t('resumingAt', fmtTime(holder.pos)); box.hidden = false;
+        playing.timers.resume = setTimeout(() => { box.hidden = true; }, 6000);
+      }
       paint();
       if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Panel de Vida' });
     });
     v.addEventListener('timeupdate', () => {
       if (!seeking) paint();
-      const n = Date.now(); if (n - lastPosSave > 15000) { lastPosSave = n; savePos(); }
+      const n = Date.now(); if (n - lastPosSave > 5000) { lastPosSave = n; savePos(true); }
     });
     v.addEventListener('progress', paint);
     v.addEventListener('play', () => { setIcons(); showCtrl(); });
@@ -1004,8 +1030,9 @@
       // Google Drive: si no deja reproducir el archivo directo (videos grandes), se usa su visor
       if (src.fallback && !triedFallback) {
         triedFallback = true;
+        playerEl.querySelector('.pl')?.classList.remove('immersive');
         st.outerHTML = `<div class="pl-stage">${iframeFor(src.fallback)}</div>`;
-        const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('driveHint');
+        const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('driveFallback');
         return;
       }
       st.classList.remove('vp-loading');
@@ -1031,7 +1058,7 @@
           const r = RATES[(RATES.indexOf(v.playbackRate) + 1) % RATES.length] || 1;
           v.playbackRate = r; pset.rate = r; savePset(); b.textContent = r + '×';
           b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
-        } else if (a === 'cancelNext') { clearInterval(playing.timers.next); $('.vp-next').hidden = true; st.classList.remove('vp-has-next'); }
+        } else if (a === 'restart') { v.currentTime = 0; $('.vp-resume').hidden = true; tryPlay(); } else if (a === 'cancelNext') { clearInterval(playing.timers.next); $('.vp-next').hidden = true; st.classList.remove('vp-has-next'); }
         if (a !== 'bar') showCtrl();
         return;
       }
@@ -1071,6 +1098,7 @@
     bar.addEventListener('pointerup', endSeek);
     bar.addEventListener('pointercancel', () => { seeking = false; st.classList.remove('vp-seeking'); paint(); });
     setIcons();
+    st.setAttribute('tabindex', '-1'); st.focus({ preventScroll: true });
   }
 
   function closePlayer() {
@@ -1093,7 +1121,9 @@
   document.addEventListener('keydown', e => {
     if (!playerEl.classList.contains('open') || !playing || !playing.api || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const A = playing.api, k = e.key.toLowerCase();
-    const map = { ' ': A.toggle, k: A.toggle, arrowleft: () => A.seekBy(-5, 'l'), arrowright: () => A.seekBy(5, 'r'), j: () => A.seekBy(-10, 'l'), l: () => A.seekBy(10, 'r'),
+    if (k === 'enter' && e.target.closest && e.target.closest('button, a')) return;
+    const map = { ' ': A.toggle, k: A.toggle, enter: A.toggle, mediaplaypause: A.toggle, mediaplay: A.toggle, mediapause: A.toggle,
+      mediafastforward: () => A.seekBy(10, 'r'), mediarewind: () => A.seekBy(-10, 'l'), arrowleft: () => A.seekBy(-5, 'l'), arrowright: () => A.seekBy(5, 'r'), j: () => A.seekBy(-10, 'l'), l: () => A.seekBy(10, 'r'),
       f: A.toggleFs, m: A.mute, arrowup: () => A.vol(0.1), arrowdown: () => A.vol(-0.1) };
     if (map[k]) { e.preventDefault(); map[k](); A.showCtrl(); }
   });
@@ -1108,6 +1138,8 @@
     app.querySelectorAll('[data-k]').forEach(el => { prev[el.dataset.k] = parseFloat(el.dataset.to); });
     const indPrev = app.querySelector('.tab-ind')?.getAttribute('style') || '';
     const entering = lastTab !== UI.tab || opts.enter;
+    const fa = document.activeElement, fd = fa && app.contains(fa) && fa.dataset && fa.dataset.act && (tvMode || fa.matches(':focus-visible')) ? fa.dataset : null;
+    const fsel = fd ? `[data-act="${fd.act}"]` + (fd.id ? `[data-id="${fd.id}"]` : '') + (fd.v ? `[data-v="${fd.v}"]` : '') + (fd.list ? `[data-list="${fd.list}"]` : '') : null;
 
     document.documentElement.setAttribute('data-theme', S.settings.theme);
     document.documentElement.lang = S.settings.lang;
@@ -1121,6 +1153,7 @@
     }
     if (slide && !REDUCED.matches) app.querySelectorAll('[data-swipe]').forEach(z => z.classList.add(slide));
     moveIndicator(indPrev);
+    if (fsel) { const el = app.querySelector(fsel); if (el) el.focus({ preventScroll: true }); }
     animateValues(prev, entering);
 
     // 3) rebote del botón tocado + chispas al marcar
@@ -1540,7 +1573,7 @@
   // guarda una nota a medio escribir si se cierra la app justo en ese momento
   const flush = () => { if (pageTimer) { clearTimeout(pageTimer); pageTimer = null; save(); } };
   window.addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); if (SYNC.dirty) syncNow(); } else syncNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(); flush(); if (SYNC.dirty) syncNow(); } else syncNow(); });
   window.addEventListener('online', () => syncNow());
   setInterval(() => { if (!document.hidden) syncNow(); }, 20000);
   document.addEventListener('keydown', e => {
@@ -1590,6 +1623,52 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   setInterval(checkUpdate, 5 * 60000);
+
+  // ---------- MODO TV (control remoto) ----------
+  // Se activa solo en televisores, o abriendo la página con ?tv=1 (y se apaga con ?tv=0).
+  function setupTv() {
+    if (!tvMode) return;
+    document.documentElement.classList.add('tv');
+    const zoom = () => { app.style.zoom = Math.max(1, Math.min(1.6, innerWidth / 1440)).toFixed(2); };
+    zoom(); window.addEventListener('resize', zoom);
+  }
+  const FOC = 'button:not([disabled]), a[href], input:not([type=hidden]):not([type=radio]), select, textarea, label.chip, [contenteditable="true"]';
+  function navMove(dir) {
+    const root = playerEl.classList.contains('open') ? playerEl : (app.querySelector('.modal') || app);
+    const els = [...root.querySelectorAll(FOC)].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; });
+    if (!els.length) return;
+    const cur = document.activeElement;
+    if (!cur || !els.includes(cur)) { (els.find(el => el.closest('main')) || els[0]).focus(); return; }
+    const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, horiz = dir === 'left' || dir === 'right';
+    let best = null, bs = Infinity;
+    els.forEach(el => {
+      if (el === cur) return;
+      const b = el.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+      if (!(dir === 'right' ? dx > 4 : dir === 'left' ? dx < -4 : dir === 'down' ? dy > 4 : dy < -4)) return;
+      // a los lados solo se salta a algo que esté en la misma fila
+      if (horiz && !(b.top < a.bottom - 2 && b.bottom > a.top + 2)) return;
+      const sc = (horiz ? Math.abs(dx) : Math.abs(dy)) + (horiz ? Math.abs(dy) : Math.abs(dx)) * 2.5;
+      if (sc < bs) { bs = sc; best = el; }
+    });
+    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'center', inline: 'center', behavior: REDUCED.matches ? 'auto' : 'smooth' }); }
+  }
+  function goBack() {
+    if (playerEl.classList.contains('open')) closePlayer();
+    else if (UI.modal) { UI.modal = null; render(); }
+    else if (UI.tab === 'media' && UI.mediaView) ACT.mediaBack();
+  }
+  document.addEventListener('keydown', e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    // botón "Atrás" del control (Samsung 10009, LG 461) o Backspace en TV
+    if (e.key === 'GoBack' || e.key === 'BrowserBack' || e.keyCode === 10009 || e.keyCode === 461 || (tvMode && e.key === 'Backspace' && !typing)) {
+      e.preventDefault(); goBack(); return;
+    }
+    if (!tvMode || (playerEl.classList.contains('open') && playing && playing.api)) return;
+    const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
+    if (!dir || (typing && (dir === 'left' || dir === 'right'))) return;
+    e.preventDefault(); e.stopPropagation(); navMove(dir);
+  }, true);
+  setupTv();
 
   if (removeSamples()) save();
   render();

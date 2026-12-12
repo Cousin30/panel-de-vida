@@ -1079,3 +1079,73 @@ main.enter .ep { animation: cardIn .55s cubic-bezier(.2, .8, .2, 1) both; }
   .ep-act { padding-right: 2px; flex-direction: column; }
   .eps-h h3 { font-size: 18px; }
 }
+
+/* =====================================================
+   REPRODUCTOR A PANTALLA COMPLETA
+   ===================================================== */
+#player.open { background: #000; }
+#player:fullscreen, #player:-webkit-full-screen { width: 100vw; height: 100vh; background: #000; }
+#player .pl.immersive {
+  left: 0; top: 0; width: 100%; height: 100%; padding: 0; transform: none; opacity: 0;
+  transition: opacity .35s;
+}
+#player.open .pl.immersive { transform: none; opacity: 1; }
+.pl.immersive .pl-stage { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.pl.immersive .pl-top {
+  position: absolute; z-index: 6; left: 0; right: 0; top: 0; margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 46px max(18px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, rgba(0, 0, 0, .75), transparent);
+  transition: opacity .35s, transform .35s;
+}
+.pl.immersive:has(.vp:not(.vp-show):not(.vp-paused)) .pl-top { opacity: 0; transform: translateY(-10px); pointer-events: none; }
+.pl.immersive .vp-ctrl { padding-bottom: max(12px, env(safe-area-inset-bottom)); padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+.pl-head { flex: 1; min-width: 0; }
+.pl-note { font-size: 12px; color: rgba(255, 255, 255, .6); margin-top: 2px; }
+.pl-note:empty { display: none; }
+.pl-next { font-weight: 600; }
+.pl.immersive .pl-next { display: none; } /* en el reproductor propio sale la tarjeta con cuenta atrás */
+.vp-resume {
+  position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 96px; z-index: 4; display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 16px; border-radius: 14px; color: #fff; font-weight: 600;
+  background: rgba(20, 20, 22, .72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, .12); animation: cardIn .45s cubic-bezier(.2, .9, .3, 1);
+}
+.vp-resume[hidden] { display: none; }
+.vp-resume .pill { background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .18); }
+/* visor de Drive / YouTube: grande y centrado */
+#player .pl:not(.immersive) { width: min(1600px, 96vw); }
+#player .pl:not(.immersive) .pl-stage { max-height: calc(100vh - 110px); }
+#player:fullscreen .pl:not(.immersive) .pl-stage { max-height: calc(100vh - 90px); }
+@media (max-width: 760px) {
+  .vp-resume { bottom: 78px; left: 10px; right: 10px; justify-content: space-between; }
+  #player .pl:not(.immersive) { width: 100vw; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #player .pl:not(.immersive) .pl-stage { max-height: calc(100vh - 70px); }
+  .pl:not(.immersive) .pl-top { margin-bottom: 6px; }
+}
+
+/* =====================================================
+   MODO TV (control remoto)
+   ===================================================== */
+html.tv body::before, html.tv body::after { display: none; } /* fondo animado fuera: más fluido en el TV */
+html.tv .card, html.tv .tabs, html.tv .media-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.tv #app { max-width: none; padding: 3vh 4vw 6vh; }
+html.tv :focus { outline: none; }
+html.tv :focus-visible, html.tv button:focus, html.tv a:focus, html.tv input:focus, html.tv select:focus, html.tv textarea:focus, html.tv label.chip:focus-within span {
+  outline: 4px solid #ef8a3d; outline-offset: 3px; border-radius: 12px;
+}
+html.tv .tab:focus { outline-offset: -3px; border-radius: 999px; }
+html.tv .tile-hit:focus { outline: none; transform: scale(1.09); box-shadow: 0 0 0 5px #ef8a3d, 0 24px 60px rgba(0, 0, 0, .5); z-index: 3; }
+html.tv .tile-hit:focus .tile-play { opacity: 1; transform: scale(1); }
+html.tv .tile-hit:focus .tile-img img { transform: scale(1.08); }
+html.tv .btn-play:focus { outline: none; transform: scale(1.06); box-shadow: 0 0 0 5px #ef8a3d, 0 14px 36px rgba(0, 0, 0, .35); }
+html.tv .ep:focus-within { border-color: #ef8a3d; transform: translateX(8px); }
+html.tv .ep-thumb:focus { outline: none; box-shadow: 0 0 0 4px #ef8a3d; }
+html.tv .ep-thumb:focus .ep-play { transform: scale(1.15); background: #ef8a3d; border-color: #ef8a3d; }
+html.tv .day:focus, html.tv .cell:focus { outline-offset: 2px; transform: scale(1.04); }
+html.tv .x { opacity: .7; }
+html.tv .vp:focus { outline: none; }
+html.tv .vp-b:focus, html.tv .vp-center:focus { outline: 3px solid #ef8a3d; outline-offset: 2px; }
+html.tv .modal { max-height: 80vh; }
+html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
