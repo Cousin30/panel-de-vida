@@ -903,7 +903,7 @@
     const k = dlKeyOf(src), ep = h === m ? '' : h.id, st = DL[k];
     const lab = txt => big ? `<span class="dl-lab">${txt}</span>` : '';
     if (OFF[k]) return `<button class="dl-btn done ${big ? 'big' : ''}" data-act="dlRemove" data-id="${m.id}" data-ep="${ep}" title="${t('dlDoneTitle')}" aria-label="${t('dlDoneTitle')}">${svgOk}${lab(t('dlDoneShort'))}</button>`;
-    if (st) return `<button class="dl-btn busy ${big ? 'big' : ''}" data-act="dlCancel" data-k="${esc(k)}" style="--p:${st.p}" title="${t('dlCancel')}" aria-label="${t('dlCancel')}"><span class="dl-ring"></span><span class="dl-pct" data-dlp="${esc(k)}">${Math.round(st.p * 100)}%</span>${lab(t('dlDownloading'))}</button>`;
+    if (st) return `<button class="dl-btn busy ${big ? 'big' : ''}" data-act="dlCancel" data-dlk="${esc(k)}" style="--p:${st.p}" title="${t('dlCancel')}" aria-label="${t('dlCancel')}"><span class="dl-ring"></span><span class="dl-pct" data-dlp="${esc(k)}">${Math.round(st.p * 100)}%</span>${lab(t('dlDownloading'))}</button>`;
     return `<button class="dl-btn ${big ? 'big' : ''}" data-act="dlStart" data-id="${m.id}" data-ep="${ep}" title="${t('dlStart')}" aria-label="${t('dlStart')}">${svgDl}${lab(t('dlStart'))}</button>`;
   }
   function paintDl(k) {
@@ -1595,7 +1595,7 @@
     },
     epWatched(el) { const m = curMedia(), e = m && m.episodes.find(x => x.id === el.dataset.id); if (e) { e.watched = !e.watched; updateStatus(m); commit(); } },
     dlStart(el) { const m = S.media.find(x => x.id === el.dataset.id); if (!m) return; const h = el.dataset.ep ? m.episodes.find(e => e.id === el.dataset.ep) : m; if (h) startDownload(m, h); },
-    dlCancel(el) { const st = DL[el.dataset.k]; if (st) st.ac.abort(); },
+    dlCancel(el) { const st = DL[el.dataset.dlk]; if (st) st.ac.abort(); },
     dlRemove(el) {
       const m = S.media.find(x => x.id === el.dataset.id); if (!m) return;
       const h = el.dataset.ep ? m.episodes.find(e => e.id === el.dataset.ep) : m; if (!h) return;
