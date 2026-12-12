@@ -2,6 +2,9 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    cover: "Portada",
+    ph_cover: "Link de la portada (opcional): imagen de Google Drive",
+    coverHint: "Sube la imagen a Drive, compártela como «Cualquier persona con el enlace» y pega su link. Sirve horizontal o vertical (póster).",
     driveTitle: "Reproductor para Google Drive",
     driveOn: "Activado",
     driveSetup: "Configurar",
@@ -113,6 +116,9 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    cover: "Cover",
+    ph_cover: "Cover link (optional): image from Google Drive",
+    coverHint: "Upload the image to Drive, share it as \"Anyone with the link\" and paste its link. Landscape or portrait (poster) both work.",
     driveTitle: "Google Drive player",
     driveOn: "On",
     driveSetup: "Set up",

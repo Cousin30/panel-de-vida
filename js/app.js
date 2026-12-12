@@ -712,6 +712,15 @@
 
   // ----- catálogo estilo plataforma de streaming -----
   const thumbOf = url => (videoSource(url) || {}).thumb;
+  // portada propia: un link de Google Drive (imagen compartida con enlace) o de cualquier imagen https
+  function imageSrc(url, w = 1600) {
+    const u = safeUrl(url); if (!u) return '';
+    const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=|thumbnail\?(?:.*&)?id=)([\w-]{20,})/);
+    return m ? `https://lh3.googleusercontent.com/d/${m[1]}=w${w}` : u;
+  }
+  const coverOf = (m, w) => imageSrc(m.cover, w);
+  // dos capas: la imagen y una copia difuminada de fondo (para portadas verticales tipo póster)
+  const coverImgs = src => `<img class="cv-blur" src="${src}" alt="" aria-hidden="true"><img class="cv" src="${src}" alt="" loading="lazy" onload="if(this.naturalHeight>this.naturalWidth*1.05)this.closest('[data-cv]').classList.add('portrait')" onerror="this.closest('[data-cv]').classList.add('cv-err')">`;
   const epLabel = (m, e) => e.title || t('episodeN', m.episodes.indexOf(e) + 1);
   const progOf = h => (h && h.dur ? Math.min(1, (h.pos || 0) / h.dur) : 0);
   const minsLeft = h => (h && h.dur && h.pos ? Math.max(1, Math.round((h.dur - h.pos) / 60)) : 0);
@@ -741,7 +750,7 @@
     const info = playInfo(m);
     return `<div class="tile ${cont ? 'tile-cont' : ''}" style="--c1:${c1};--c2:${c2}">
       <button class="tile-hit" data-act="${cont && info ? 'mediaPlay' : 'mediaOpen'}" data-id="${m.id}" ${cont && info && info.ep ? `data-ep="${info.ep}"` : ''} aria-label="${esc(m.title)}">
-        <span class="tile-img"><span class="initial">${initialOf(m)}</span>${thumb ? `<img src="${thumb}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+        <span class="tile-img" data-cv><span class="initial">${initialOf(m)}</span>${coverOf(m, 900) ? coverImgs(coverOf(m, 900)) : thumb ? `<img src="${thumb}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
         <span class="tile-shade"></span>
         ${m.kind === 'series' ? `<span class="tile-kind">${t('k_series')}</span>` : ''}
         ${m.status === 'seen' ? '<span class="seen-badge">✓</span>' : ''}
@@ -765,6 +774,8 @@
         <div class="chips">${['movie', 'series'].map(k => `<label class="chip"><input type="radio" name="kind" value="${k}" ${k === 'movie' ? 'checked' : ''}><span>${k === 'movie' ? '🎬' : '📺'} ${t('k_' + k)}</span></label>`).join('')}</div>
         <input name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${t('ph_mediaUrl')}">
         <div class="hint" style="margin-top:0">${t('mediaUrlHint')}</div>
+        <input name="cover" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="🖼 ${t('ph_cover')}">
+        <div class="hint" style="margin-top:0">${t('coverHint')}</div>
         <button class="btn-ink full">${t('add')}</button></form></div>` : '';
     const hasDrive = S.media.some(m => [m.url, ...(m.episodes || []).map(e => e.url)].some(u => /drive\.google\.com/.test(u || '')));
     const top = `<div class="toolbar-row"><h2 class="hide-m">${t('catalog')}</h2><button class="btn-ink add-media-btn" data-act="mediaAdd">＋ ${t('addMediaShort')}</button></div>`
@@ -778,8 +789,9 @@
     const fmeta = f.kind === 'series'
       ? `${t('nEps', fe.length)} · ${t('nSeen', fe.filter(e => e.watched).length)}${fi && fi.cur && f.status === 'watching' ? ` · ${t('youAreAt')} ${t('epShort', fe.indexOf(fi.cur) + 1)}` : ''}`
       : (minsLeft(f) ? t('minLeft', minsLeft(f)) : t('k_movie'));
-    const feat = `<section class="mfeat" style="--c1:${c1};--c2:${c2}">
-      <div class="mhero-bg"><span class="initial">${initialOf(f)}</span>${fthumb ? `<img src="${fthumb}" alt="" onerror="this.remove()">` : ''}</div>
+    const feat = `<section class="mfeat" data-cv style="--c1:${c1};--c2:${c2}">
+      <div class="mhero-bg"><span class="initial">${initialOf(f)}</span>${coverOf(f) ? coverImgs(coverOf(f)) : fthumb ? `<img src="${fthumb}" alt="" onerror="this.remove()">` : ''}</div>
+      ${coverOf(f) ? `<img class="mhero-poster" src="${coverOf(f)}" alt="">` : ''}
       <div class="mhero-in"><span class="kind">${t('k_' + f.kind)}</span><h1>${esc(f.title)}</h1><div class="mhero-meta">${fmeta}</div>
         <div class="mhero-btns">${fi ? `<button class="btn-play" data-act="mediaPlay" data-id="${f.id}" ${fi.ep ? `data-ep="${fi.ep}"` : ''}>▶ ${fi.label}</button>` : ''}
           <button class="pill glass" data-act="mediaOpen" data-id="${f.id}">ⓘ ${t('moreInfo')}</button></div></div></section>`;
@@ -802,8 +814,9 @@
     const meta = series
       ? [t('nEps', eps.length), t('nSeen', w)].join(' · ')
       : [t('k_movie'), m.dur ? t('minutes', Math.round(m.dur / 60)) : '', minsLeft(m) && m.status !== 'seen' ? t('minLeft', minsLeft(m)) : ''].filter(Boolean).join(' · ');
-    const hero = `<section class="mhero" style="--c1:${c1};--c2:${c2}">
-      <div class="mhero-bg"><span class="initial">${initialOf(m)}</span>${back ? `<img src="${back}" alt="" onerror="this.remove()">` : ''}</div>
+    const hero = `<section class="mhero" data-cv style="--c1:${c1};--c2:${c2}">
+      <div class="mhero-bg"><span class="initial">${initialOf(m)}</span>${coverOf(m) ? coverImgs(coverOf(m)) : back ? `<img src="${back}" alt="" onerror="this.remove()">` : ''}</div>
+      ${coverOf(m) ? `<img class="mhero-poster" src="${coverOf(m)}" alt="">` : ''}
       <button class="mback" data-act="mediaBack">‹ ${t('catalog')}</button>
       <div class="mhero-in"><span class="kind">${t('k_' + m.kind)}</span><h1>${esc(m.title)}</h1>
         <div class="mhero-meta">${meta}</div>
@@ -814,6 +827,8 @@
 
     const edit = UI.mediaEdit ? `<div class="card media-edit">
       <label class="lab-s">${t('ph_mediaTitle')}</label><input class="field full-in" data-input="mediaTitle" value="${esc(m.title)}" maxlength="120">
+      <label class="lab-s">🖼 ${t('cover')}</label><div class="cover-row">${coverOf(m, 400) ? `<img class="cover-prev" src="${coverOf(m, 400)}" alt="" onerror="this.remove()">` : ''}<input class="field full-in" type="url" inputmode="url" autocapitalize="off" spellcheck="false" data-input="mediaCover" value="${esc(m.cover || '')}" placeholder="${t('ph_cover')}"></div>
+      <div class="hint" style="margin-top:0">${t('coverHint')}</div>
       ${series ? '' : `<label class="lab-s">${t('link')}</label><input class="field full-in" type="url" inputmode="url" autocapitalize="off" spellcheck="false" data-input="mediaUrl" value="${esc(m.url || '')}" placeholder="https://…">`}
       <div class="sub-h"><span>${t('status')}</span></div>
       <div class="seg wide-seg">${['todo', 'watching', 'seen'].map(k => `<button class="${m.status === k ? 'on' : ''}" data-act="mediaStatus" data-v="${k}">${t('ms_' + k)}</button>`).join('')}</div>
@@ -1498,7 +1513,8 @@
       if (!title) return false;
       if ((f.url || '').trim() && !url) { toast(t('badUrl')); return false; }
       const kind = f.kind === 'series' ? 'series' : 'movie';
-      const o = { title, kind, url: kind === 'movie' ? url : '', episodes: [], status: 'todo', touched: Date.now() };
+      if ((f.cover || '').trim() && !safeUrl(f.cover)) { toast(t('badUrl')); return false; }
+      const o = { title, kind, url: kind === 'movie' ? url : '', cover: safeUrl(f.cover), episodes: [], status: 'todo', touched: Date.now() };
       if (kind === 'series' && url) o.episodes.push({ id: uid(), title: '', url, watched: false });
       mk(S.media, o); UI.mediaForm = false;
     },
@@ -1618,6 +1634,11 @@
       if (el.dataset.input === 'mediaTitle') { if (el.value.trim()) m.title = el.value.trim(); }
       else { const u = el.value.trim(); if (u && !safeUrl(u)) { toast(t('badUrl')); return; } m.url = safeUrl(u); }
       m.touched = Date.now(); commit();
+    }
+    if (el.dataset && el.dataset.input === 'mediaCover') {
+      const m = curMedia(); if (!m) return;
+      const u = el.value.trim(); if (u && !safeUrl(u)) { toast(t('badUrl')); return; }
+      m.cover = safeUrl(u); m.touched = Date.now(); commit();
     }
     if (el.dataset && el.dataset.input === 'epTitle') {
       const m = curMedia(), ep = m && m.episodes.find(x => x.id === el.dataset.id); if (!ep) return;
