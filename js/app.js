@@ -1069,13 +1069,13 @@
       if (started && retries < 4) { reconnect(); return; }
       if (src.fallback && !triedFallback) {
         triedFallback = true; savePos();
-        const code = v.error ? v.error.code : 0;
+        const code = v.error ? v.error.code : 0, emsg = v.error && v.error.message ? v.error.message : '';
         playerEl.querySelector('.pl')?.classList.remove('immersive');
         st.outerHTML = `<div class="pl-stage">${iframeFor(src.fallback)}</div>`;
         const n = playerEl.querySelector('.pl-note');
         if (n) {
           n.innerHTML = `${esc(t('driveKeyErr'))} <button class="pill pl-retry" data-pl="retry">↻ ${esc(t('retryPanel'))}</button>`;
-          driveReason(src.driveId).then(r => { if (n.isConnected) n.querySelector('.pl-why')?.remove(), n.insertAdjacentHTML('beforeend', `<div class="pl-why">${esc(r || t('driveWhyTv', code))}</div>`); });
+          driveReason(src.driveId).then(r => { if (n.isConnected) n.querySelector('.pl-why')?.remove(), n.insertAdjacentHTML('beforeend', `<div class="pl-why">${esc(r || t('driveWhyTv', code))}</div><div class="pl-tech">${esc(t('techDetails'))}: video ${code} ${esc(emsg)} · ${esc(probeInfo)}</div>`); });
         }
         return;
       }
@@ -1146,7 +1146,9 @@
   }
 
   // pregunta a Google por qué no deja reproducir el archivo, para mostrarlo en pantalla
+  let probeInfo = '';
   async function driveReason(id) {
+    probeInfo = '';
     if (!id || !S.driveKey) return '';
     // 1) pregunta simple a la API de Drive (sin encabezados especiales)
     let r;
@@ -1159,7 +1161,8 @@
     if (r.ok) {
       // la clave sirve; ahora probar la descarga del video en sí (Google a veces la bloquea aparte)
       try { r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(S.driveKey)}`, { cache: 'no-store', headers: { Range: 'bytes=0-1' } }); }
-      catch (e) { return ''; }
+      catch (e) { probeInfo = 'media: ' + (e.message || e.name); return ''; }
+      probeInfo = 'media: ' + r.status + ' ' + (r.headers.get('content-type') || '?') + ' ' + (r.headers.get('content-range') || '');
       if (r.ok || r.status === 206) { try { await r.body?.cancel(); } catch (e) { /* nada */ } return ''; }
     }
     const j = await r.json().catch(() => ({}));

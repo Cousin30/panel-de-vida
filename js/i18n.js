@@ -2,6 +2,7 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    techDetails: 'Detalles técnicos',
     whyAbuse: 'Motivo según Google: marcó este archivo y bloqueó su descarga por la API (suele pasar con contenido protegido por derechos de autor). Solo se puede ver con el visor de Drive.',
     whyNoGoogle: "Diagnóstico: este TV no logra conectarse a los servidores de Google (googleapis.com), aunque sí tiene internet. Suele pasar cuando el software del TV está desactualizado o la fecha y hora del TV están mal.",
     whyBlockedKey: "Diagnóstico: el TV llega a Google, pero Google rechaza la clave desde este navegador. Quita la restricción «Sitios web» de la clave en Google Cloud (deja solo «Google Drive API»).",
@@ -127,6 +128,7 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    techDetails: 'Technical details',
     whyAbuse: 'Google says: it flagged this file and blocked downloading it through the API (common with copyrighted content). It can only be watched in the Drive viewer.',
     whyNoGoogle: "Diagnosis: this TV cannot reach Google servers (googleapis.com), even though it has internet. This usually happens when the TV software is outdated or its date and time are wrong.",
     whyBlockedKey: "Diagnosis: the TV reaches Google, but Google rejects the key from this browser. Remove the Websites restriction from the key in Google Cloud (keep only Google Drive API).",
