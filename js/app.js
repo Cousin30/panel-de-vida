@@ -1088,7 +1088,17 @@
 
     v.volume = pset.vol ?? 1; v.muted = !!pset.muted; vol.value = v.muted ? 0 : v.volume;
     v.playbackRate = pset.rate || 1; rateB.textContent = (pset.rate || 1) + '×';
-    v.src = src.src;
+    // si el episodio está descargado, se lee el archivo guardado en el dispositivo (funciona sin internet, también en iPhone)
+    const localKey = dlKeyOf(src);
+    if (OFF[localKey] && 'caches' in window) {
+      playing.local = true;
+      caches.open(OFFLINE_CACHE).then(c => c.match(src.src, { ignoreSearch: true })).then(r => r ? r.blob() : null).then(b => {
+        if (!playing || !v.isConnected) return;
+        if (b && b.size) { playing.blobUrl = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); v.src = playing.blobUrl; }
+        else { playing.local = false; delete OFF[localKey]; saveOff(); v.src = src.src; }
+        if (!playing.local) tryPlay();
+      }).catch(() => { playing.local = false; v.src = src.src; tryPlay(); });
+    } else v.src = src.src;
     const tryPlay = () => { const p = v.play(); if (p && p.catch) p.catch(() => { st.classList.add('vp-paused'); showCtrl(); }); };
     tryPlay();
 
@@ -1172,6 +1182,7 @@
     });
     v.addEventListener('error', () => {
       // Google Drive: si no deja reproducir el archivo directo (videos grandes), se usa su visor
+      if (playing && playing.local) { st.classList.remove('vp-loading'); const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('dlPlayErr'); return; }
       if (started && retries < 4) { reconnect(); return; }
       if (!started && src.alt && !triedAlt) { triedAlt = true; src.src = src.alt; v.src = src.alt; v.load(); tryPlay(); return; }
       if (src.fallback && !triedFallback) {
@@ -1298,6 +1309,7 @@
   function closePlayer() {
     if (!playerEl.classList.contains('open')) return;
     savePos(); stopTimers();
+    if (playing && playing.blobUrl) { const u = playing.blobUrl; setTimeout(() => URL.revokeObjectURL(u), 1000); }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
     const v = playerEl.querySelector('video'); if (v) v.pause();
