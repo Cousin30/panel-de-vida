@@ -203,6 +203,7 @@
       ['water', 'mood', 'energy', 'label'].forEach(k => { if (mine[k] == null || mine[k] === '' || mine[k] === 0) mine[k] = L[k]; });
     });
     Object.entries(r.highlights).forEach(([m, txt]) => { if (!out.highlights[m]) out.highlights[m] = txt; });
+    if (!out.driveKey && r.driveKey) out.driveKey = r.driveKey;
     return out;
   }
   // el tema y el idioma son de cada dispositivo: no se copian desde la nube
@@ -687,7 +688,12 @@
     if ((m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/)))
       return { kind: 'iframe', src: `https://www.youtube-nocookie.com/embed/${m[1]}?playsinline=1&rel=0&autoplay=1`, thumb: `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` };
     if ((m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/))) return { kind: 'iframe', src: `https://player.vimeo.com/video/${m[1]}?autoplay=1&playsinline=1` };
-    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/))) return { kind: 'video', src: `https://drive.usercontent.google.com/download?id=${m[1]}&export=download&confirm=t`, fallback: `https://drive.google.com/file/d/${m[1]}/preview`, thumb: `https://drive.google.com/thumbnail?id=${m[1]}&sz=w640`, drive: true };
+    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/))) {
+      const preview = `https://drive.google.com/file/d/${m[1]}/preview`, thumb = `https://drive.google.com/thumbnail?id=${m[1]}&sz=w640`;
+      // Drive no deja que otras páginas reproduzcan sus archivos directo; con una clave de la API oficial sí
+      if (S.driveKey) return { kind: 'video', src: `https://www.googleapis.com/drive/v3/files/${m[1]}?alt=media&key=${encodeURIComponent(S.driveKey)}`, fallback: preview, thumb, drive: true, driveId: m[1] };
+      return { kind: 'iframe', src: preview, thumb, drive: true, noKey: true };
+    }
     if (/dropbox\.com\//i.test(u)) { try { const x = new URL(u); x.searchParams.delete('dl'); x.searchParams.set('raw', '1'); return { kind: 'video', src: x.toString() }; } catch (e) { /* sigue */ } }
     if (/\.(mp4|m4v|webm|mov|ogv|m3u8)(\?|#|$)/i.test(u)) return { kind: 'video', src: u };
     return { kind: 'iframe', src: u, unknown: true };
@@ -760,7 +766,9 @@
         <input name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${t('ph_mediaUrl')}">
         <div class="hint" style="margin-top:0">${t('mediaUrlHint')}</div>
         <button class="btn-ink full">${t('add')}</button></form></div>` : '';
-    const top = `<div class="toolbar-row"><h2 class="hide-m">${t('catalog')}</h2><button class="btn-ink add-media-btn" data-act="mediaAdd">＋ ${t('addMediaShort')}</button></div>`;
+    const hasDrive = S.media.some(m => [m.url, ...(m.episodes || []).map(e => e.url)].some(u => /drive\.google\.com/.test(u || '')));
+    const top = `<div class="toolbar-row"><h2 class="hide-m">${t('catalog')}</h2><button class="btn-ink add-media-btn" data-act="mediaAdd">＋ ${t('addMediaShort')}</button></div>`
+      + (hasDrive && !S.driveKey ? `<button class="drive-banner" data-act="openDrive"><b>🎬 ${t('driveBanner')}</b><span>${t('driveBannerSub')} →</span></button>` : '');
     if (!all.length) return top + form + `<div class="card empty-media"><div class="pop-emoji">🍿</div><h3>${t('noMedia')}</h3><p class="muted">${t('noMediaHint')}</p>${UI.mediaForm ? '' : `<button class="btn-ink" data-act="mediaAdd">＋ ${t('addMedia')}</button>`}</div>`;
 
     // destacado arriba: lo que estás viendo o lo último que agregaste
@@ -903,7 +911,7 @@
       : `<div class="pl-stage">${iframeFor(src.src)}</div>`;
     playerEl.innerHTML = `<div class="pl-back" data-pl="close"></div><div class="pl ${src.kind === 'video' ? 'immersive' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="pl-top"><button class="circ" data-pl="close" aria-label="×">✕</button>
-        <div class="pl-head"><div class="pl-title">${esc(title)}</div><div class="pl-note">${src.unknown ? t('unknownHint') : ''}</div></div>
+        <div class="pl-head"><div class="pl-title">${esc(title)}</div><div class="pl-note">${src.noKey ? t('driveNoKey') : src.unknown ? t('unknownHint') : ''}</div></div>
         ${next ? `<button class="pill pl-next" data-pl="next" data-ep="${next.id}">${t('nextEp')} ▶</button>` : ''}
         <a class="pill" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ <span class="hide-m">${t('openNew')}</span></a></div>
       ${stage}</div>`;
@@ -1032,7 +1040,7 @@
         triedFallback = true;
         playerEl.querySelector('.pl')?.classList.remove('immersive');
         st.outerHTML = `<div class="pl-stage">${iframeFor(src.fallback)}</div>`;
-        const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('driveFallback');
+        const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('driveKeyErr');
         return;
       }
       st.classList.remove('vp-loading');
@@ -1145,7 +1153,7 @@
     document.documentElement.lang = S.settings.lang;
     document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', S.settings.theme === 'dark' ? '#111112' : '#ebe9e5'));
     document.title = (S.settings.lang === 'en' ? 'Life Dashboard' : 'Panel de Vida') + ' · ' + t('tab_' + UI.tab);
-    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>` + (UI.modal === 'sync' ? syncModal() : '');
+    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>` + (UI.modal === 'sync' ? syncModal() : '') + (UI.modal === 'drive' ? driveModal() : '');
 
     // 2) entrada escalonada de las tarjetas al cambiar de pestaña
     if (entering) {
@@ -1179,6 +1187,43 @@
   }
   const commit = (o) => { save(); render(o); };
 
+  function driveModal() {
+    const on = !!S.driveKey;
+    const step = (n, txt, link, label) => `<li>${txt}${link ? ` <a class="pill" href="${link}" target="_blank" rel="noopener">${label} ↗</a>` : ''}</li>`;
+    return `<div class="modal-back" data-act="closeModal"></div>
+    <div class="modal" role="dialog" aria-modal="true" aria-label="${t('driveTitle')}">
+      <div class="card-h"><h3>🎬 ${t('driveTitle')}</h3><span class="end"><button class="circ" data-act="closeModal" aria-label="×">×</button></span></div>
+      <div class="sync-status ${on ? 'ok' : ''}"><i class="sync-dot"></i><span data-drive-status>${on ? t('driveOnInfo') : t('driveOffInfo')}</span></div>
+      <p class="muted">${t('driveIntro')}</p>
+      ${on ? '' : `<ol class="steps">
+        ${step(1, t('driveS1'), 'https://console.cloud.google.com/projectcreate', t('driveS1b'))}
+        ${step(2, t('driveS2'), 'https://console.cloud.google.com/apis/library/drive.googleapis.com', t('driveS2b'))}
+        ${step(3, t('driveS3'), 'https://console.cloud.google.com/apis/credentials', t('driveS3b'))}
+        <li>${t('driveS4')} <code>https://cousin30.github.io/*</code></li>
+        <li>${t('driveS5')}</li></ol>`}
+      <form class="add" data-form="driveKey"><input class="grow" type="password" name="key" placeholder="AIza…" autocomplete="off" autocapitalize="off" spellcheck="false" ${on ? '' : 'required'}><button class="btn-ink">${on ? t('driveChange') : t('driveSave')}</button></form>
+      ${on ? `<div class="frow mt"><button class="pill" data-act="driveTest">▶ ${t('driveTest')}</button><button class="pill danger" data-act="driveRemove">${t('driveRemove')}</button></div>` : ''}
+      <p class="hint">${t('driveSafe')}</p>
+    </div>`;
+  }
+  // prueba la clave con un video de Drive de tu lista
+  async function testDriveKey(key) {
+    const ids = [];
+    S.media.forEach(m => [m.url, ...(m.episodes || []).map(e => e.url)].forEach(u => { const x = (u || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/); if (x) ids.push(x[1]); }));
+    if (!ids.length) return { ok: true, msg: t('driveSavedNoVideo') };
+    try {
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${ids[0]}?fields=name&supportsAllDrives=true&key=${encodeURIComponent(key)}`);
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return { ok: true, msg: t('driveWorks', j.name || '') };
+      const reason = JSON.stringify(j);
+      if (/API_KEY_INVALID|API key not valid/i.test(reason)) return { ok: false, msg: t('driveErrKey') };
+      if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(reason)) return { ok: false, msg: t('driveErrApi') };
+      if (/REFERRER|referer/i.test(reason)) return { ok: false, msg: t('driveErrRef') };
+      if (r.status === 404) return { ok: false, msg: t('driveErrShare') };
+      return { ok: false, msg: t('driveErrOther', r.status) };
+    } catch (e) { return { ok: false, msg: t('syncOffline') }; }
+  }
+
   function syncModal() {
     const on = !!SYNC.token;
     return `<div class="modal-back" data-act="closeModal"></div>
@@ -1195,6 +1240,8 @@
         </ol>
         <form class="add" data-form="connect"><input class="grow" type="password" name="token" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn-ink">${t('syncConnect')}</button></form>
         <p class="hint">${t('syncStep4')}</p>`}
+      <div class="sub-h" style="margin-top:22px"><span>🎬 ${t('driveTitle')}</span></div>
+      <div class="frow"><button class="pill" data-act="openDrive">${S.driveKey ? '✓ ' + t('driveOn') : t('driveSetup')}</button></div>
       <div class="sub-h" style="margin-top:22px"><span>${t('backup')}</span></div>
       <div class="frow"><button class="pill" data-act="export">⤓ ${t('export')}</button><button class="pill" data-act="import">⤒ ${t('import')}</button></div>
     </div>`;
@@ -1322,6 +1369,9 @@
     },
     import() { document.getElementById('importFile').click(); },
     openSync() { UI.modal = 'sync'; render(); },
+    openDrive() { UI.modal = 'drive'; render(); },
+    async driveTest() { const r = await testDriveKey(S.driveKey); toast(r.msg); },
+    driveRemove() { if (!confirm(t('driveRemoveQ'))) return; S.driveKey = ''; commit(); },
     closeModal() { UI.modal = null; render(); },
     syncNow() { syncNow(); },
     mediaFilter(el) { UI.mediaFilter = el.dataset.v; render(); },
@@ -1458,6 +1508,15 @@
       if (!url) { toast(t('badUrl')); return false; }
       m.episodes.push({ id: uid(), title: (f.title || '').trim(), url, watched: false });
       updateStatus(m); newId = m.episodes[m.episodes.length - 1].id;
+    },
+    driveKey: f => {
+      const key = (f.key || '').trim();
+      if (!/^AIza[\w-]{30,}$/.test(key)) { toast(t('driveErrFormat')); return false; }
+      testDriveKey(key).then(r => {
+        if (r.ok) { S.driveKey = key; commit(); toast('✓ ' + r.msg); }
+        else toast(r.msg);
+      });
+      return 'async';
     },
     connect: f => { const tok = (f.token || '').trim(); if (tok.length < 20) return false; connect(tok); return 'async'; },
     schedule: f => mk(S.schedule, { time: f.time || '', title: f.title.trim() }),
