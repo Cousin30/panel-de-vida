@@ -691,7 +691,12 @@
     if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/))) {
       const preview = `https://drive.google.com/file/d/${m[1]}/preview`, thumb = `https://drive.google.com/thumbnail?id=${m[1]}&sz=w640`;
       // Drive no deja que otras páginas reproduzcan sus archivos directo; con una clave de la API oficial sí
-      if (S.driveKey) return { kind: 'video', src: `https://www.googleapis.com/drive/v3/files/${m[1]}?alt=media&key=${encodeURIComponent(S.driveKey)}`, fallback: preview, thumb, drive: true, driveId: m[1] };
+      if (S.driveKey) {
+        const direct = `https://www.googleapis.com/drive/v3/files/${m[1]}?alt=media&key=${encodeURIComponent(S.driveKey)}`;
+        // con el ayudante (sw.js) el video se pide de la forma que Google sí acepta; si no está, directo
+        const viaSw = navigator.serviceWorker && navigator.serviceWorker.controller ? new URL(`__drive/${m[1]}?key=${encodeURIComponent(S.driveKey)}`, location.href).href : '';
+        return { kind: 'video', src: viaSw || direct, alt: viaSw ? direct : '', fallback: preview, thumb, drive: true, driveId: m[1], viaSw: !!viaSw };
+      }
       return { kind: 'iframe', src: preview, thumb, drive: true, noKey: true };
     }
     if (/dropbox\.com\//i.test(u)) { try { const x = new URL(u); x.searchParams.delete('dl'); x.searchParams.set('raw', '1'); return { kind: 'video', src: x.toString() }; } catch (e) { /* sigue */ } }
@@ -978,7 +983,7 @@
     const played = $('.vp-played'), buf = $('.vp-buf'), thumb = $('.vp-thumb'), tip = $('.vp-tip'), time = $('.vp-time');
     const main = $('.vp-main'), center = $('.vp-center'), vol = $('.vp-vol'), rateB = $('.vp-rate');
     const touch = matchMedia('(hover: none)').matches;
-    let seeking = false, triedFallback = false, started = false, retries = 0, retrying = false;
+    let seeking = false, triedFallback = false, started = false, retries = 0, retrying = false, triedAlt = false;
 
     v.volume = pset.vol ?? 1; v.muted = !!pset.muted; vol.value = v.muted ? 0 : v.volume;
     v.playbackRate = pset.rate || 1; rateB.textContent = (pset.rate || 1) + '×';
@@ -1067,6 +1072,7 @@
     v.addEventListener('error', () => {
       // Google Drive: si no deja reproducir el archivo directo (videos grandes), se usa su visor
       if (started && retries < 4) { reconnect(); return; }
+      if (!started && src.alt && !triedAlt) { triedAlt = true; src.src = src.alt; v.src = src.alt; v.load(); tryPlay(); return; }
       if (src.fallback && !triedFallback) {
         triedFallback = true; savePos();
         const code = v.error ? v.error.code : 0, emsg = v.error && v.error.message ? v.error.message : '';
@@ -1075,7 +1081,7 @@
         const n = playerEl.querySelector('.pl-note');
         if (n) {
           n.innerHTML = `${esc(t('driveKeyErr'))} <button class="pill pl-retry" data-pl="retry">↻ ${esc(t('retryPanel'))}</button>`;
-          driveReason(src.driveId).then(r => { if (n.isConnected) n.querySelector('.pl-why')?.remove(), n.insertAdjacentHTML('beforeend', `<div class="pl-why">${esc(r || t('driveWhyTv', code))}</div><div class="pl-tech">${esc(t('techDetails'))}: video ${code} ${esc(emsg)} · ${esc(probeInfo)}</div>`); });
+          driveReason(src.driveId).then(r => { if (n.isConnected) n.querySelector('.pl-why')?.remove(), n.insertAdjacentHTML('beforeend', `<div class="pl-why">${esc(r || t('driveWhyTv', code))}</div><div class="pl-tech">${esc(t('techDetails'))}: video ${code} ${esc(emsg)} · ${esc(probeInfo)} · sw: ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'on' : 'off'}</div>`); });
         }
         return;
       }
@@ -1811,6 +1817,9 @@
     e.preventDefault(); e.stopPropagation(); navMove(dir);
   }, true);
   setupTv();
+
+  // ayudante para reproducir los videos de Drive (sw.js)
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 
   if (removeSamples()) save();
   render();
