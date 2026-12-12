@@ -1232,3 +1232,41 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
 .ep-editor-del { margin-left: auto; }
 @media (max-width: 760px) { .ep-editor-del { margin-left: 0; width: 100%; justify-content: center; } }
 @media (max-width: 760px) { .toast { bottom: calc(100px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); white-space: normal; } }
+
+/* =====================================================
+   DESCARGAS
+   ===================================================== */
+.dl-btn {
+  position: relative; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+  color: var(--muted); transition: background .2s, color .2s, transform .15s;
+}
+.dl-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dl-btn:hover { background: var(--soft); color: var(--text); }
+.dl-btn:active { transform: scale(.88); }
+.dl-btn.done { color: #fff; background: var(--green); border-radius: 50%; width: 28px; height: 28px; margin: 4px; }
+.dl-btn.done svg { width: 15px; height: 15px; stroke-width: 2.6; }
+.dl-btn.busy { color: var(--orange); }
+.dl-ring {
+  position: absolute; inset: 3px; border-radius: 50%;
+  background: conic-gradient(var(--orange) calc(var(--p, 0) * 360deg), var(--soft) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  transition: background .3s;
+}
+.dl-pct { position: relative; font-size: 9.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dl-btn.big {
+  width: auto; height: auto; gap: 8px; display: inline-flex; padding: 12px 18px; border-radius: 14px; margin: 0;
+  color: #fff; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .22); font-weight: 600; font-size: 14px;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.dl-btn.big.done { background: rgba(95, 184, 120, .85); border-color: transparent; }
+.dl-btn.big.busy .dl-ring { position: relative; inset: auto; width: 22px; height: 22px; flex: none; }
+.dl-btn.big.busy .dl-pct { position: absolute; left: 18px; width: 22px; text-align: center; font-size: 8px; color: #fff; }
+.dl-btn.big .dl-lab { white-space: nowrap; }
+.offline-banner {
+  margin-bottom: 16px; padding: 14px 18px; border-radius: 16px; font-weight: 600;
+  background: rgba(239, 138, 61, .14); color: var(--orange); border: 1px solid rgba(239, 138, 61, .3);
+  animation: cardIn .45s cubic-bezier(.2, .8, .2, 1);
+}
+.dl-usage { margin: -8px 0 18px; }
+.dl-usage:empty { display: none; }

@@ -804,7 +804,10 @@
 
     const row = (title, items, cont) => items.length ? `<section class="mrow"><h3 class="mrow-h">${title}<span class="muted">${items.length}</span></h3>
       <div class="mrow-s">${items.map(m => mediaTile(m, cont)).join('')}</div></section>` : '';
-    return top + form + feat
+    const downloaded = all.filter(m => m.kind === 'series' ? (m.episodes || []).some(isDownloaded) : isDownloaded(m));
+    setTimeout(refreshUsage, 0);
+    const offBanner = navigator.onLine ? '' : `<div class="offline-banner">📴 ${t('offlineBanner')}</div>`;
+    return top + offBanner + form + (navigator.onLine ? feat : '') + row('📥 ' + t('rowDownloads'), downloaded) + `<div class="dl-usage muted sm" data-dl-usage>${esc(dlUsage)}</div>`
       + row('▶ ' + t('continueW'), watching, true)
       + row(t('rowSeries'), all.filter(m => m.kind === 'series' && m.status !== 'seen'))
       + row(t('rowMovies'), all.filter(m => m.kind === 'movie' && m.status !== 'seen'))
@@ -829,6 +832,7 @@
         ${series && eps.length ? `<div class="mhero-prog"><div class="bar"><i data-k="sp-${m.id}" data-kind="w" data-to="${(w / eps.length * 100).toFixed(1)}" style="width:${(w / eps.length * 100).toFixed(1)}%"></i></div></div>` : ''}
         ${cur && w < eps.length ? `<div class="you-are">${t('youAreAt')} <b>${t('epShort', eps.indexOf(cur) + 1)} · ${esc(epLabel(m, cur))}</b>${minsLeft(cur) ? ` <span>· ${t('minLeft', minsLeft(cur))}</span>` : ''}</div>` : ''}
         <div class="mhero-btns">${info ? `<button class="btn-play" data-act="mediaPlay" data-id="${m.id}" ${info.ep ? `data-ep="${info.ep}"` : ''}>▶ ${info.label}</button>` : ''}
+          ${series ? '' : dlBtn(m, m, true)}
           <button class="pill glass ${UI.mediaEdit ? 'on' : ''}" data-act="mediaEdit">${UI.mediaEdit ? '✓ ' + t('done') : '✎ ' + t('edit')}</button></div></div></section>`;
 
     const edit = UI.mediaEdit ? `<div class="card media-edit">
@@ -860,7 +864,7 @@
         </div>
         <div class="ep-act">${UI.mediaEdit
           ? `<button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="-1" ${i ? '' : 'disabled'} aria-label="↑">↑</button><button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="1" ${i < eps.length - 1 ? '' : 'disabled'} aria-label="↓">↓</button><button class="x" data-act="epDel" data-id="${e.id}" aria-label="${t('del')}">×</button>`
-          : check(e.watched, 'epWatched', `data-id="${e.id}"`) + `<button class="ep-edit ${UI.epEditId === e.id ? 'on' : ''}" data-act="epEdit" data-id="${e.id}" title="${t('editEpisode')}" aria-label="${t('editEpisode')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`}</div>
+          : check(e.watched, 'epWatched', `data-id="${e.id}"`) + dlBtn(m, e) + `<button class="ep-edit ${UI.epEditId === e.id ? 'on' : ''}" data-act="epEdit" data-id="${e.id}" title="${t('editEpisode')}" aria-label="${t('editEpisode')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`}</div>
       </div>` + (UI.epEditId === e.id ? `<form class="ep-editor" data-form="epSave">
         <input type="hidden" name="id" value="${e.id}">
         <div class="ep-editor-h"><b>✎ ${t('editEpisode')} ${i + 1}</b></div>
@@ -881,6 +885,90 @@
   }
 
   // Reproductor: vive fuera de #app para que nada lo interrumpa mientras ves el video
+  // ---------- DESCARGAS (ver sin internet) ----------
+  // Se guardan en este dispositivo (no se sincronizan). El ayudante (sw.js) las reproduce sin internet.
+  const OFFLINE_CACHE = 'pv-offline-v1', OFF_K = 'pv.offline';
+  let OFF = (() => { try { return JSON.parse(localStorage.getItem(OFF_K)) || {}; } catch (e) { return {}; } })();
+  const saveOff = () => { try { localStorage.setItem(OFF_K, JSON.stringify(OFF)); } catch (e) { /* nada */ } };
+  const DL = {}; // descargas en curso: { clave: { p, ac } }
+  const dlKeyOf = src => { try { const u = new URL(src.src, location.href); return u.origin + u.pathname; } catch (e) { return src.src; } };
+  const fmtBytes = n => n >= 1073741824 ? (n / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.round(n / 1048576) + ' MB';
+  const tellSw = () => { try { navigator.serviceWorker && navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage({ type: 'offline-refresh' }); } catch (e) { /* nada */ } };
+  const isDownloaded = h => { const src = videoSource(h && h.url); return !!(src && src.kind === 'video' && OFF[dlKeyOf(src)]); };
+  const svgDl = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>';
+  const svgOk = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function dlBtn(m, h, big) {
+    if (tvMode || !('caches' in window)) return '';
+    const src = videoSource(h.url); if (!src || src.kind !== 'video') return '';
+    const k = dlKeyOf(src), ep = h === m ? '' : h.id, st = DL[k];
+    const lab = txt => big ? `<span class="dl-lab">${txt}</span>` : '';
+    if (OFF[k]) return `<button class="dl-btn done ${big ? 'big' : ''}" data-act="dlRemove" data-id="${m.id}" data-ep="${ep}" title="${t('dlDoneTitle')}" aria-label="${t('dlDoneTitle')}">${svgOk}${lab(t('dlDoneShort'))}</button>`;
+    if (st) return `<button class="dl-btn busy ${big ? 'big' : ''}" data-act="dlCancel" data-k="${esc(k)}" style="--p:${st.p}" title="${t('dlCancel')}" aria-label="${t('dlCancel')}"><span class="dl-ring"></span><span class="dl-pct" data-dlp="${esc(k)}">${Math.round(st.p * 100)}%</span>${lab(t('dlDownloading'))}</button>`;
+    return `<button class="dl-btn ${big ? 'big' : ''}" data-act="dlStart" data-id="${m.id}" data-ep="${ep}" title="${t('dlStart')}" aria-label="${t('dlStart')}">${svgDl}${lab(t('dlStart'))}</button>`;
+  }
+  function paintDl(k) {
+    const st = DL[k]; if (!st) return;
+    document.querySelectorAll('[data-dlp]').forEach(el => {
+      if (el.dataset.dlp !== k) return;
+      el.textContent = Math.round(st.p * 100) + '%';
+      el.closest('.dl-btn')?.style.setProperty('--p', st.p);
+    });
+  }
+  async function startDownload(m, h) {
+    const src = videoSource(h.url);
+    if (!src || src.kind !== 'video') { toast(t('dlNo')); return; }
+    if (!('caches' in window)) { toast(t('dlUnsupported')); return; }
+    const k = dlKeyOf(src); if (DL[k] || OFF[k]) return;
+    const name = h === m ? m.title : `${m.title} · ${epLabel(m, h)}`;
+    const ac = new AbortController(); DL[k] = { p: 0, ac }; render();
+    toast(t('dlKeepOpen'));
+    try { navigator.storage && navigator.storage.persist && await navigator.storage.persist(); } catch (e) { /* nada */ }
+    let res;
+    try { res = await fetch(src.src, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ac.signal }); }
+    catch (e) { delete DL[k]; render(); if (e.name !== 'AbortError') toast(src.drive ? t('dlErr') : t('dlCors')); return; }
+    if (!res.ok || !res.body) { delete DL[k]; render(); toast(t('dlErr') + ' (' + res.status + ')'); return; }
+    const total = +res.headers.get('content-length') || 0;
+    try {
+      const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+      if (total && est && est.quota && est.usage + total > est.quota * 0.95) { ac.abort(); delete DL[k]; render(); toast(t('dlNoSpace', fmtBytes(total))); return; }
+    } catch (e) { /* sin datos de espacio */ }
+    const cache = await caches.open(OFFLINE_CACHE);
+    const [a, b] = res.body.tee();
+    const headers = { 'Content-Type': res.headers.get('content-type') || 'video/mp4' };
+    if (total) headers['Content-Length'] = String(total);
+    const put = cache.put(src.src, new Response(a, { headers }));
+    const reader = b.getReader(); let got = 0, last = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        got += value.length;
+        if (total) { DL[k].p = got / total; const n = Date.now(); if (n - last > 300) { last = n; paintDl(k); } }
+      }
+      await put;
+      OFF[k] = { size: got, at: Date.now(), name, mid: m.id }; saveOff(); tellSw();
+      delete DL[k]; render(); toast('✓ ' + t('dlDone', name));
+    } catch (e) {
+      delete DL[k];
+      try { await cache.delete(src.src, { ignoreSearch: true }); } catch (e2) { /* nada */ }
+      render(); if (e.name !== 'AbortError') toast(t('dlErr'));
+    }
+  }
+  async function removeDownload(m, h) {
+    const src = videoSource(h.url); if (!src) return;
+    const k = dlKeyOf(src);
+    try { const c = await caches.open(OFFLINE_CACHE); await c.delete(src.src, { ignoreSearch: true }); } catch (e) { /* nada */ }
+    delete OFF[k]; saveOff(); tellSw(); render();
+  }
+  // espacio usado por las descargas en este dispositivo
+  let dlUsage = '';
+  async function refreshUsage() {
+    const used = Object.values(OFF).reduce((a, x) => a + (x.size || 0), 0);
+    let free = '';
+    try { const est = await navigator.storage.estimate(); if (est.quota) free = fmtBytes(Math.max(0, est.quota - est.usage)); } catch (e) { /* nada */ }
+    const txt = Object.keys(OFF).length ? t('dlStorage', fmtBytes(used), Object.keys(OFF).length) + (free ? ' · ' + t('dlFree', free) : '') : '';
+    if (txt !== dlUsage) { dlUsage = txt; const el = document.querySelector('[data-dl-usage]'); if (el) el.textContent = txt; }
+  }
+
   const playerEl = document.getElementById('player');
   let playing = null, lastPosSave = 0;
   // light = guardado rápido mientras ves (se sube a la nube cada 30 s); sin light = guardado normal (pausa, cerrar, salir)
@@ -1506,6 +1594,13 @@
       m.touched = Date.now(); commit();
     },
     epWatched(el) { const m = curMedia(), e = m && m.episodes.find(x => x.id === el.dataset.id); if (e) { e.watched = !e.watched; updateStatus(m); commit(); } },
+    dlStart(el) { const m = S.media.find(x => x.id === el.dataset.id); if (!m) return; const h = el.dataset.ep ? m.episodes.find(e => e.id === el.dataset.ep) : m; if (h) startDownload(m, h); },
+    dlCancel(el) { const st = DL[el.dataset.k]; if (st) st.ac.abort(); },
+    dlRemove(el) {
+      const m = S.media.find(x => x.id === el.dataset.id); if (!m) return;
+      const h = el.dataset.ep ? m.episodes.find(e => e.id === el.dataset.ep) : m; if (!h) return;
+      if (confirm(t('dlRemoveQ', h === m ? m.title : epLabel(m, h)))) removeDownload(m, h);
+    },
     epEdit(el) {
       const id = el.dataset.id || null;
       UI.epEditId = UI.epEditId === id ? null : id; render();
@@ -1776,7 +1871,8 @@
   const flush = () => { if (pageTimer) { clearTimeout(pageTimer); pageTimer = null; save(); } };
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(); flush(); if (SYNC.dirty) syncNow(); } else syncNow(); });
-  window.addEventListener('online', () => syncNow());
+  window.addEventListener('online', () => { syncNow(); if (UI.tab === 'media') render(); });
+  window.addEventListener('offline', () => { if (UI.tab === 'media') render(); });
   setInterval(() => { if (!document.hidden) syncNow(); }, 20000);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
