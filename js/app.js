@@ -1169,7 +1169,18 @@
       try { r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(S.driveKey)}`, { cache: 'no-store', headers: { Range: 'bytes=0-1' } }); }
       catch (e) { probeInfo = 'media: ' + (e.message || e.name); return ''; }
       probeInfo = 'media: ' + r.status + ' ' + (r.headers.get('content-type') || '?') + ' ' + (r.headers.get('content-range') || '');
-      if (r.ok || r.status === 206) { try { await r.body?.cancel(); } catch (e) { /* nada */ } return ''; }
+      if (r.ok || r.status === 206) {
+        try { await r.body?.cancel(); } catch (e) { /* nada */ }
+        // la descarga completa (la que hace el reproductor) puede estar limitada aunque un pedacito sí llegue
+        try {
+          const ac = new AbortController(), full = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(S.driveKey)}`, { cache: 'no-store', signal: ac.signal });
+          const ct = full.headers.get('content-type') || '';
+          probeInfo += ' · full: ' + full.status + ' ' + ct;
+          if (!full.ok || !/video|octet/i.test(ct)) { const txt = (await full.text()).slice(0, 3000); if (/quota/i.test(txt)) return t('whyQuota'); return t('whyOther', full.status + ' ' + ct); }
+          ac.abort();
+        } catch (e) { /* cortado a propósito */ }
+        return '';
+      }
     }
     const j = await r.json().catch(() => ({}));
     const txt = JSON.stringify(j);

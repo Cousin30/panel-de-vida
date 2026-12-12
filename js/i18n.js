@@ -8,7 +8,7 @@ window.I18N = {
     whyBlockedKey: "Diagnóstico: el TV llega a Google, pero Google rechaza la clave desde este navegador. Quita la restricción «Sitios web» de la clave en Google Cloud (deja solo «Google Drive API»).",
     reconnecting: "Se cortó la conexión con Drive, reconectando sin perder el minuto…",
     retryPanel: "Volver al reproductor del panel",
-    whyQuota: "Motivo según Google: este archivo superó su límite de reproducciones por ahora («cuota de descarga»). Suele liberarse en unas horas; mientras tanto se ve con el visor de Drive.",
+    whyQuota: "Motivo: Google Drive limitó las descargas de este archivo por exceso de uso («Quota exceeded»). Pasa con videos largos que se reproducen varias veces. Se libera solo, normalmente en menos de 24 horas; mientras tanto se ve con el visor de Drive.",
     whyRate: "Motivo según Google: demasiadas solicitudes seguidas. Espera un minuto y toca «Volver al reproductor del panel».",
     whyReferer: "Motivo según Google: la clave no acepta este navegador (restricción «Sitios web»). En la clave de Google Cloud, cambia «Restricciones de aplicaciones» a «Ninguno» y deja solo «Google Drive API».",
     whyOther: "Motivo según Google: {0}",
