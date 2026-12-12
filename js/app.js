@@ -699,33 +699,55 @@
     m.touched = Date.now();
   }
 
-  function mediaCard(m) {
-    const eps = m.episodes || [], w = eps.filter(e => e.watched).length;
-    const ep = m.kind === 'series' ? nextEp(m) : null;
-    const canPlay = m.kind === 'series' ? !!ep : !!safeUrl(m.url);
-    const thumb = (videoSource(m.kind === 'series' ? (eps[0] || {}).url : m.url) || {}).thumb;
+  // ----- catálogo estilo plataforma de streaming -----
+  const thumbOf = url => (videoSource(url) || {}).thumb;
+  const epLabel = (m, e) => e.title || t('episodeN', m.episodes.indexOf(e) + 1);
+  const progOf = h => (h && h.dur ? Math.min(1, (h.pos || 0) / h.dur) : 0);
+  const minsLeft = h => (h && h.dur && h.pos ? Math.max(1, Math.round((h.dur - h.pos) / 60)) : 0);
+  const initialOf = m => esc(((m.title || '?').trim()[0] || '?').toUpperCase());
+  // qué botón principal mostrar: Ver / Continuar / Ver de nuevo (y qué episodio)
+  function playInfo(m) {
+    if (m.kind !== 'series') {
+      if (!safeUrl(m.url)) return null;
+      return { label: m.status === 'seen' ? t('watchAgain') : progOf(m) ? t('continue') : t('play'), ep: '' };
+    }
+    const eps = m.episodes || []; if (!eps.length) return null;
+    const w = eps.filter(e => e.watched).length;
+    if (w === eps.length) return { label: t('watchAgain'), ep: eps[0].id };
+    const cur = nextEp(m); if (!cur) return null;
+    const n = eps.indexOf(cur) + 1;
+    return { label: (w || progOf(cur)) ? t('continueEp', n) : t('playEp', n), ep: cur.id, cur };
+  }
+
+  function mediaTile(m, cont) {
+    const eps = m.episodes || [], cur = m.kind === 'series' ? nextEp(m) : null;
+    const thumb = thumbOf(m.kind === 'series' ? (cur || eps[0] || {}).url : m.url);
     const [c1, c2] = MEDIA_GRAD[hashIdx(m.title)];
-    const prog = m.kind === 'series' ? (eps.length ? w / eps.length : 0) : (m.status === 'seen' ? 1 : m.dur ? (m.pos || 0) / m.dur : 0);
-    return `<div class="media-card">
-      <button class="poster" data-act="mediaOpen" data-id="${m.id}" style="--c1:${c1};--c2:${c2}" aria-label="${esc(m.title)}">
-        ${thumb ? `<img src="${thumb}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="initial">${esc(((m.title || '?').trim()[0] || '?').toUpperCase())}</span>`}
-        <span class="badge">${m.kind === 'series' ? '📺 ' + t('k_series') : '🎬 ' + t('k_movie')}</span>
+    const w = eps.filter(e => e.watched).length;
+    const p = cont ? (m.kind === 'series' ? (cur ? progOf(cur) : 0) : progOf(m)) : (m.kind === 'series' && eps.length ? w / eps.length : 0);
+    const sub = cont && cur ? `${t('epShort', eps.indexOf(cur) + 1)} · ${esc(epLabel(m, cur))}`
+      : m.kind === 'series' ? t('nEps', eps.length) : (minsLeft(m) ? t('minLeft', minsLeft(m)) : t('k_movie'));
+    const info = playInfo(m);
+    return `<div class="tile ${cont ? 'tile-cont' : ''}" style="--c1:${c1};--c2:${c2}">
+      <button class="tile-hit" data-act="${cont && info ? 'mediaPlay' : 'mediaOpen'}" data-id="${m.id}" ${cont && info && info.ep ? `data-ep="${info.ep}"` : ''} aria-label="${esc(m.title)}">
+        <span class="tile-img"><span class="initial">${initialOf(m)}</span>${thumb ? `<img src="${thumb}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+        <span class="tile-shade"></span>
+        ${m.kind === 'series' ? `<span class="tile-kind">${t('k_series')}</span>` : ''}
         ${m.status === 'seen' ? '<span class="seen-badge">✓</span>' : ''}
-        ${prog > 0 && prog < 1 ? `<span class="pbar"><i style="width:${(prog * 100).toFixed(1)}%"></i></span>` : ''}
+        <span class="tile-play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+        <span class="tile-txt"><b>${esc(m.title)}</b><small>${sub}</small></span>
+        ${p > 0 && p < 1 ? `<span class="pbar"><i style="width:${(p * 100).toFixed(1)}%"></i></span>` : ''}
       </button>
-      <div class="media-info"><div class="mt-title">${esc(m.title)}</div>
-        <div class="meta">${m.kind === 'series' ? `<span>${t('epsWatched', w, eps.length)}</span>` : ''}<span class="mstat mstat-${m.status}">${t('ms_' + m.status)}</span></div></div>
-      ${canPlay ? `<button class="play-btn" data-act="mediaPlay" data-id="${m.id}" ${ep ? `data-ep="${ep.id}"` : ''} aria-label="${t('play')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>` : ''}
+      ${cont ? `<button class="tile-info" data-act="mediaOpen" data-id="${m.id}" aria-label="${t('moreInfo')}">i</button>` : ''}
     </div>`;
   }
 
   function vMedia() {
-    const f = UI.mediaFilter || 'all';
-    const list = S.media.slice().sort((a, b) => (b.touched || 0) - (a.touched || 0));
-    const shown = list.filter(m => f === 'all' || m.status === f);
-    const watching = list.filter(m => m.status === 'watching');
-    const top = `<div class="toolbar-row"><div class="seg media-seg">${['all', 'todo', 'watching', 'seen'].map(k => `<button class="${f === k ? 'on' : ''}" data-act="mediaFilter" data-v="${k}">${t('mf_' + k)}</button>`).join('')}</div>
-      <button class="btn-ink add-media-btn" data-act="mediaAdd">＋ ${t('addMediaShort')}</button></div>`;
+    const open = UI.mediaView && S.media.find(x => x.id === UI.mediaView);
+    if (open) return vMediaDetail(open);
+    UI.mediaView = null;
+    const all = S.media.slice().sort((a, b) => (b.touched || 0) - (a.touched || 0));
+    const watching = all.filter(m => m.status === 'watching');
     const form = UI.mediaForm ? `<div class="card media-form"><div class="card-h"><h3>${t('addMedia')}</h3><span class="end"><button type="button" class="circ" data-act="mediaAdd" aria-label="×">×</button></span></div>
       <form data-form="media" class="add col" style="margin-top:0">
         <input name="title" placeholder="${t('ph_mediaTitle')}" required maxlength="120">
@@ -733,31 +755,83 @@
         <input name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${t('ph_mediaUrl')}">
         <div class="hint" style="margin-top:0">${t('mediaUrlHint')}</div>
         <button class="btn-ink full">${t('add')}</button></form></div>` : '';
-    const cont = f === 'all' && watching.length ? `<div class="sub-h"><span>▶ ${t('continueW')}</span></div><div class="media-row">${watching.map(mediaCard).join('')}</div>` : '';
-    const grid = shown.length ? `<div class="media-grid">${shown.map(mediaCard).join('')}</div>`
-      : `<div class="card empty-media"><div class="pop-emoji">🍿</div><h3>${t(S.media.length ? 'noMediaFilter' : 'noMedia')}</h3><p class="muted">${t('noMediaHint')}</p>${UI.mediaForm ? '' : `<button class="btn-ink" data-act="mediaAdd">＋ ${t('addMedia')}</button>`}</div>`;
-    return top + form + cont + `<div class="sub-h"><span>${t('myList')}</span><span class="muted">${shown.length}</span></div>` + grid;
+    const top = `<div class="toolbar-row"><h2 class="hide-m">${t('catalog')}</h2><button class="btn-ink add-media-btn" data-act="mediaAdd">＋ ${t('addMediaShort')}</button></div>`;
+    if (!all.length) return top + form + `<div class="card empty-media"><div class="pop-emoji">🍿</div><h3>${t('noMedia')}</h3><p class="muted">${t('noMediaHint')}</p>${UI.mediaForm ? '' : `<button class="btn-ink" data-act="mediaAdd">＋ ${t('addMedia')}</button>`}</div>`;
+
+    // destacado arriba: lo que estás viendo o lo último que agregaste
+    const f = watching[0] || all.find(m => m.status !== 'seen') || all[0];
+    const fi = playInfo(f), [c1, c2] = MEDIA_GRAD[hashIdx(f.title)], fe = f.episodes || [];
+    const fthumb = thumbOf(f.kind === 'series' ? ((fi && fi.cur) || fe[0] || {}).url : f.url);
+    const fmeta = f.kind === 'series'
+      ? `${t('nEps', fe.length)} · ${t('nSeen', fe.filter(e => e.watched).length)}${fi && fi.cur && f.status === 'watching' ? ` · ${t('youAreAt')} ${t('epShort', fe.indexOf(fi.cur) + 1)}` : ''}`
+      : (minsLeft(f) ? t('minLeft', minsLeft(f)) : t('k_movie'));
+    const feat = `<section class="mfeat" style="--c1:${c1};--c2:${c2}">
+      <div class="mhero-bg"><span class="initial">${initialOf(f)}</span>${fthumb ? `<img src="${fthumb}" alt="" onerror="this.remove()">` : ''}</div>
+      <div class="mhero-in"><span class="kind">${t('k_' + f.kind)}</span><h1>${esc(f.title)}</h1><div class="mhero-meta">${fmeta}</div>
+        <div class="mhero-btns">${fi ? `<button class="btn-play" data-act="mediaPlay" data-id="${f.id}" ${fi.ep ? `data-ep="${fi.ep}"` : ''}>▶ ${fi.label}</button>` : ''}
+          <button class="pill glass" data-act="mediaOpen" data-id="${f.id}">ⓘ ${t('moreInfo')}</button></div></div></section>`;
+
+    const row = (title, items, cont) => items.length ? `<section class="mrow"><h3 class="mrow-h">${title}<span class="muted">${items.length}</span></h3>
+      <div class="mrow-s">${items.map(m => mediaTile(m, cont)).join('')}</div></section>` : '';
+    return top + form + feat
+      + row('▶ ' + t('continueW'), watching, true)
+      + row(t('rowSeries'), all.filter(m => m.kind === 'series' && m.status !== 'seen'))
+      + row(t('rowMovies'), all.filter(m => m.kind === 'movie' && m.status !== 'seen'))
+      + row(t('rowSeen'), all.filter(m => m.status === 'seen'));
   }
 
-  function mediaModal() {
-    const m = curMedia(); if (!m) return '';
-    const eps = m.episodes || [];
-    return `<div class="modal-back" data-act="closeModal"></div><div class="modal media-modal" role="dialog" aria-modal="true" aria-label="${esc(m.title)}">
-      <div class="card-h"><h3>${m.kind === 'series' ? '📺' : '🎬'} ${t('k_' + m.kind)}</h3><span class="end"><button class="circ" data-act="closeModal" aria-label="×">×</button></span></div>
+  // ----- página de una serie o película -----
+  function vMediaDetail(m) {
+    UI.mediaId = m.id;
+    const series = m.kind === 'series', eps = m.episodes || [], info = playInfo(m), cur = info && info.cur;
+    const w = eps.filter(e => e.watched).length, [c1, c2] = MEDIA_GRAD[hashIdx(m.title)];
+    const back = thumbOf(series ? (cur || eps[0] || {}).url : m.url);
+    const meta = series
+      ? [t('nEps', eps.length), t('nSeen', w)].join(' · ')
+      : [t('k_movie'), m.dur ? t('minutes', Math.round(m.dur / 60)) : '', minsLeft(m) && m.status !== 'seen' ? t('minLeft', minsLeft(m)) : ''].filter(Boolean).join(' · ');
+    const hero = `<section class="mhero" style="--c1:${c1};--c2:${c2}">
+      <div class="mhero-bg"><span class="initial">${initialOf(m)}</span>${back ? `<img src="${back}" alt="" onerror="this.remove()">` : ''}</div>
+      <button class="mback" data-act="mediaBack">‹ ${t('catalog')}</button>
+      <div class="mhero-in"><span class="kind">${t('k_' + m.kind)}</span><h1>${esc(m.title)}</h1>
+        <div class="mhero-meta">${meta}</div>
+        ${series && eps.length ? `<div class="mhero-prog"><div class="bar"><i data-k="sp-${m.id}" data-kind="w" data-to="${(w / eps.length * 100).toFixed(1)}" style="width:${(w / eps.length * 100).toFixed(1)}%"></i></div></div>` : ''}
+        ${cur && w < eps.length ? `<div class="you-are">${t('youAreAt')} <b>${t('epShort', eps.indexOf(cur) + 1)} · ${esc(epLabel(m, cur))}</b>${minsLeft(cur) ? ` <span>· ${t('minLeft', minsLeft(cur))}</span>` : ''}</div>` : ''}
+        <div class="mhero-btns">${info ? `<button class="btn-play" data-act="mediaPlay" data-id="${m.id}" ${info.ep ? `data-ep="${info.ep}"` : ''}>▶ ${info.label}</button>` : ''}
+          <button class="pill glass ${UI.mediaEdit ? 'on' : ''}" data-act="mediaEdit">${UI.mediaEdit ? '✓ ' + t('done') : '✎ ' + t('edit')}</button></div></div></section>`;
+
+    const edit = UI.mediaEdit ? `<div class="card media-edit">
       <label class="lab-s">${t('ph_mediaTitle')}</label><input class="field full-in" data-input="mediaTitle" value="${esc(m.title)}" maxlength="120">
-      ${m.kind === 'movie' ? `<label class="lab-s">${t('link')}</label><input class="field full-in" type="url" inputmode="url" autocapitalize="off" spellcheck="false" data-input="mediaUrl" value="${esc(m.url || '')}" placeholder="https://…">` : ''}
+      ${series ? '' : `<label class="lab-s">${t('link')}</label><input class="field full-in" type="url" inputmode="url" autocapitalize="off" spellcheck="false" data-input="mediaUrl" value="${esc(m.url || '')}" placeholder="https://…">`}
       <div class="sub-h"><span>${t('status')}</span></div>
       <div class="seg wide-seg">${['todo', 'watching', 'seen'].map(k => `<button class="${m.status === k ? 'on' : ''}" data-act="mediaStatus" data-v="${k}">${t('ms_' + k)}</button>`).join('')}</div>
-      ${m.kind === 'series' ? `<div class="sub-h"><span>${t('episodes')}</span><span class="muted">${t('epsWatched', eps.filter(e => e.watched).length, eps.length)}</span></div>
-        <div class="list">${eps.map((e, i) => `<div class="row ${e.watched ? 'done' : ''}">${check(e.watched, 'epWatched', `data-id="${e.id}"`)}
-          <div class="row-main"><div class="row-title">${esc(e.title || t('episodeN', i + 1))}</div></div>
-          ${safeUrl(e.url) ? `<button class="mini-btn" data-act="mediaPlay" data-id="${m.id}" data-ep="${e.id}">▶ ${t('play')}</button>` : ''}
-          <button class="x" data-act="epDel" data-id="${e.id}" aria-label="${t('del')}">×</button></div>`).join('') || emptyMsg(t('noEpisodes'))}</div>
-        <form class="add col" data-form="episode"><input name="title" placeholder="${t('episodeN', eps.length + 1)} (${t('optional')})" maxlength="120">
-          <div class="frow"><input name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${t('ph_mediaUrl')}" required class="grow"><button class="circ ink" aria-label="${t('add')}">+</button></div></form>`
-      : (safeUrl(m.url) ? `<button class="btn-ink full mt" data-act="mediaPlay" data-id="${m.id}">▶ ${t('play')}</button>` : '')}
-      <div class="frow mt"><button class="pill danger" data-act="mediaDel">🗑 ${t('delMedia')}</button></div>
-    </div>`;
+      <div class="frow mt"><button class="pill danger" data-act="mediaDel">🗑 ${t('delMedia')}</button></div></div>` : '';
+
+    if (!series) return hero + edit;
+
+    const epForm = UI.epForm || !eps.length ? `<div class="card ep-form"><form class="add col" data-form="episode" style="margin-top:0">
+        <div class="card-h" style="margin:0"><h3>${t('addEpisode')} ${eps.length + 1}</h3>${eps.length ? `<span class="end"><button type="button" class="circ" data-act="epAddToggle" aria-label="×">×</button></span>` : ''}</div>
+        <input name="title" placeholder="${t('episodeN', eps.length + 1)} (${t('optional')})" maxlength="120">
+        <div class="frow"><input name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${t('ph_mediaUrl')}" required class="grow"><button class="circ ink" aria-label="${t('add')}">+</button></div></form></div>` : '';
+    const list = eps.map((e, i) => {
+      const th = thumbOf(e.url), here = cur === e && w < eps.length, p = e.watched ? 1 : progOf(e);
+      return `<div class="ep ${e.watched ? 'seen' : ''} ${here ? 'current' : ''}">
+        <button class="ep-thumb" data-act="mediaPlay" data-id="${m.id}" data-ep="${e.id}" style="--c1:${c1};--c2:${c2}" aria-label="${t('play')} ${esc(epLabel(m, e))}">
+          <span class="ep-n">${i + 1}</span>${th ? `<img src="${th}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+          <span class="ep-play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+          ${p > 0 ? `<span class="pbar ${e.watched ? 'full' : ''}"><i style="width:${(p * 100).toFixed(1)}%"></i></span>` : ''}</button>
+        <div class="ep-info">
+          ${UI.mediaEdit ? `<input class="field ep-rename" data-input="epTitle" data-id="${e.id}" value="${esc(e.title || '')}" placeholder="${t('episodeN', i + 1)}" maxlength="120">`
+            : `<div class="ep-t"><span class="ep-i">${i + 1}.</span> ${esc(epLabel(m, e))}</div>`}
+          <div class="meta">${e.dur ? `<span>${t('minutes', Math.max(1, Math.round(e.dur / 60)))}</span>` : ''}${here ? `<span class="tag now">● ${t('nowHere')}</span>` : ''}${e.watched ? `<span class="tag streak">✓ ${t('seenTag')}</span>` : ''}${!e.watched && minsLeft(e) ? `<span>${t('minLeft', minsLeft(e))}</span>` : ''}</div>
+        </div>
+        <div class="ep-act">${UI.mediaEdit
+          ? `<button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="-1" ${i ? '' : 'disabled'} aria-label="↑">↑</button><button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="1" ${i < eps.length - 1 ? '' : 'disabled'} aria-label="↓">↓</button><button class="x" data-act="epDel" data-id="${e.id}" aria-label="${t('del')}">×</button>`
+          : check(e.watched, 'epWatched', `data-id="${e.id}"`)}</div>
+      </div>`;
+    }).join('');
+    return hero + edit + `<div class="eps-h"><h3>${t('episodes')}</h3><span class="muted">${t('nSeen', w)} / ${eps.length}</span>
+      ${eps.length && !UI.epForm ? `<button class="pill" data-act="epAddToggle">＋ ${t('addEpisode')}</button>` : ''}</div>`
+      + epForm + `<div class="eplist">${list}</div>`;
   }
 
   // Reproductor: vive fuera de #app para que nada lo interrumpa mientras ves el video
@@ -1039,11 +1113,11 @@
     document.documentElement.lang = S.settings.lang;
     document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', S.settings.theme === 'dark' ? '#111112' : '#ebe9e5'));
     document.title = (S.settings.lang === 'en' ? 'Life Dashboard' : 'Panel de Vida') + ' · ' + t('tab_' + UI.tab);
-    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>` + (UI.modal === 'sync' ? syncModal() : '') + (UI.modal === 'media' ? mediaModal() : '');
+    app.innerHTML = header() + `<main class="${entering && !REDUCED.matches ? 'enter ' + (enterDir > 0 ? 'from-r' : enterDir < 0 ? 'from-l' : '') : ''}">${(VIEWS[UI.tab] || vToday)()}</main>` + (UI.modal === 'sync' ? syncModal() : '');
 
     // 2) entrada escalonada de las tarjetas al cambiar de pestaña
     if (entering) {
-      app.querySelectorAll('main .card, main .day, main .week-col, main .media-card').forEach((el, i) => { el.style.animationDelay = Math.min(i * 40, 480) + 'ms'; });
+      app.querySelectorAll('main .card, main .day, main .week-col, main .mrow, main .ep, main .mfeat, main .mhero').forEach((el, i) => { el.style.animationDelay = Math.min(i * 40, 480) + 'ms'; });
     }
     if (slide && !REDUCED.matches) app.querySelectorAll('[data-swipe]').forEach(z => z.classList.add(slide));
     moveIndicator(indPrev);
@@ -1187,7 +1261,8 @@
   // ---------- acciones (clics) ----------
   const ACT = {
     tab(el) {
-      const v = el.dataset.v; if (v === UI.tab) return;
+      const v = el.dataset.v;
+      if (v === UI.tab) { if (v === 'media' && UI.mediaView) { UI.mediaView = null; window.scrollTo(0, 0); render({ enter: true }); } return; }
       enterDir = TAB_KEYS.indexOf(v) - TAB_KEYS.indexOf(UI.tab);
       UI.tab = v; sessionStorage.setItem('pv.tab', UI.tab);
       window.scrollTo(0, 0); render();
@@ -1221,7 +1296,16 @@
       UI.mediaForm = !UI.mediaForm; render();
       if (UI.mediaForm) setTimeout(() => document.querySelector('form[data-form="media"] input[name=title]')?.focus(), 60);
     },
-    mediaOpen(el) { UI.mediaId = el.dataset.id; UI.modal = 'media'; render(); },
+    mediaOpen(el) { UI.mediaView = UI.mediaId = el.dataset.id; UI.mediaEdit = false; UI.epForm = false; window.scrollTo(0, 0); render({ enter: true }); },
+    mediaBack() { UI.mediaView = null; UI.mediaEdit = false; window.scrollTo(0, 0); render({ enter: true }); },
+    mediaEdit() { UI.mediaEdit = !UI.mediaEdit; render(); },
+    epAddToggle() { UI.epForm = !UI.epForm; render(); if (UI.epForm) setTimeout(() => document.querySelector('form[data-form="episode"] input[name=url]')?.focus(), 60); },
+    epMove(el) {
+      const m = curMedia(); if (!m) return;
+      const i = m.episodes.findIndex(x => x.id === el.dataset.id), j = i + +el.dataset.v;
+      if (i < 0 || j < 0 || j >= m.episodes.length) return;
+      [m.episodes[i], m.episodes[j]] = [m.episodes[j], m.episodes[i]]; m.touched = Date.now(); commit();
+    },
     mediaPlay(el) { openPlayer(el.dataset.id, el.dataset.ep); },
     mediaStatus(el) {
       const m = curMedia(); if (!m) return;
@@ -1238,7 +1322,7 @@
     },
     mediaDel() {
       const m = curMedia(); if (!m || !confirm(t('delMediaQ'))) return;
-      S.media = S.media.filter(x => x.id !== m.id); S.deleted[m.id] = Date.now(); UI.modal = null; commit();
+      S.media = S.media.filter(x => x.id !== m.id); S.deleted[m.id] = Date.now(); UI.modal = null; UI.mediaView = null; UI.mediaEdit = false; commit({ enter: true });
     },
     disconnect() { if (!confirm(t('syncDisconnectQ'))) return; SYNC = {}; saveSync(); setSyncState('off'); render(); },
 
@@ -1442,6 +1526,10 @@
       if (el.dataset.input === 'mediaTitle') { if (el.value.trim()) m.title = el.value.trim(); }
       else { const u = el.value.trim(); if (u && !safeUrl(u)) { toast(t('badUrl')); return; } m.url = safeUrl(u); }
       m.touched = Date.now(); commit();
+    }
+    if (el.dataset && el.dataset.input === 'epTitle') {
+      const m = curMedia(), ep = m && m.episodes.find(x => x.id === el.dataset.id); if (!ep) return;
+      ep.title = el.value.trim(); m.touched = Date.now(); save();
     }
   });
   document.addEventListener('keydown', e => {
