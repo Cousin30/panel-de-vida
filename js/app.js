@@ -1253,7 +1253,7 @@
           <li>${t('syncStep2')}</li>
           <li>${t('syncStep3')}</li>
         </ol>
-        <form class="add" data-form="connect"><input class="grow" type="password" name="token" placeholder="ghp_…" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn-ink">${t('syncConnect')}</button></form>
+        <form class="add" data-form="connect"><input class="grow tok-in" type="password" name="token" placeholder="ghp_…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="button" class="pill" data-act="showTok">👁 ${t('showKey')}</button><button class="btn-ink">${t('syncConnect')}</button></form>
         <p class="hint">${t('syncStep4')}</p>`}
       <div class="sub-h" style="margin-top:22px"><span>🎬 ${t('driveTitle')}</span></div>
       <div class="frow"><button class="pill" data-act="openDrive">${S.driveKey ? '✓ ' + t('driveOn') : t('driveSetup')}</button></div>
@@ -1383,6 +1383,7 @@
       toast(t('exported'));
     },
     import() { document.getElementById('importFile').click(); },
+    showTok() { const i = document.querySelector('.tok-in'); if (i) { i.type = i.type === 'password' ? 'text' : 'password'; i.focus(); } },
     openSync() { UI.modal = 'sync'; render(); },
     openDrive() { UI.modal = 'drive'; render(); },
     async driveTest() { const r = await testDriveKey(S.driveKey); toast(r.msg); },
@@ -1534,7 +1535,14 @@
       });
       return 'async';
     },
-    connect: f => { const tok = (f.token || '').trim(); if (tok.length < 20) return false; connect(tok); return 'async'; },
+    connect: f => {
+      // limpia errores típicos al escribir con el control o el teclado del TV: espacios y la primera letra en mayúscula
+      let tok = (f.token || '').replace(/\s+/g, '');
+      if (/^ghp_/i.test(tok)) tok = 'ghp_' + tok.slice(4);
+      if (/^ghp_/.test(tok) && tok.length !== 40) { toast(t('tokenLen', tok.length)); return false; }
+      if (tok.length < 20) { toast(t('tokenLen', tok.length)); return false; }
+      connect(tok); return 'async';
+    },
     schedule: f => mk(S.schedule, { time: f.time || '', title: f.title.trim() }),
     tracker: f => mk(S.trackers, { name: f.name.trim() }),
     habit: f => mk(S.habits, { name: f.name.trim() }),

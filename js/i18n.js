@@ -2,6 +2,7 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    showKey: 'Ver', tokenLen: 'La llave debe tener 40 caracteres y tiene {0}. Toca 👁 Ver para revisarla.',
     cover: "Portada",
     ph_cover: "Link de la portada (opcional): imagen de Google Drive",
     coverHint: "Sube la imagen a Drive, compártela como «Cualquier persona con el enlace» y pega su link. Sirve horizontal o vertical (póster).",
@@ -59,7 +60,7 @@ window.I18N = {
     syncTitle: 'Sincronizar iPhone y PC', syncOff: 'Sin conectar: los datos solo están en este dispositivo',
     syncOn: 'Conectado', syncBusy: 'Sincronizando…', syncLast: 'Sincronizado · {0}',
     syncOffline: 'Sin conexión. Se sincroniza solo cuando vuelva internet.',
-    syncBadToken: 'La llave no es válida o caducó. Desconecta y pega una nueva.',
+    syncBadToken: 'GitHub no aceptó la llave. Casi siempre es una letra mal escrita (mayúsculas y minúsculas cuentan): toca 👁 Ver para revisarla. Si sigue igual, crea una nueva.',
     syncNoPerm: 'La llave no tiene el permiso «gist». Crea otra marcando «gist».',
     syncIntro: 'Tus datos se guardan en un archivo privado de tu cuenta de GitHub (un «gist» secreto) y se copian solos entre tus dispositivos. Solo hay que conectarlo una vez en cada uno.',
     syncStep1: 'Abre GitHub para crear una llave de acceso (ya viene marcado solo el permiso «gist»):', syncStep1Btn: 'Crear llave',
@@ -116,6 +117,7 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    showKey: 'Show', tokenLen: 'The key must be 40 characters long and has {0}. Tap 👁 Show to check it.',
     cover: "Cover",
     ph_cover: "Cover link (optional): image from Google Drive",
     coverHint: "Upload the image to Drive, share it as \"Anyone with the link\" and paste its link. Landscape or portrait (poster) both work.",
@@ -173,7 +175,7 @@ window.I18N = {
     syncTitle: 'Sync iPhone & PC', syncOff: 'Not connected: data lives only on this device',
     syncOn: 'Connected', syncBusy: 'Syncing…', syncLast: 'Synced · {0}',
     syncOffline: 'Offline. It will sync on its own when you are back online.',
-    syncBadToken: 'The key is invalid or expired. Disconnect and paste a new one.',
+    syncBadToken: 'GitHub did not accept the key. It is almost always a mistyped character (case matters): tap 👁 Show to check it. If it still fails, create a new one.',
     syncNoPerm: 'The key lacks the "gist" permission. Create another with "gist" ticked.',
     syncIntro: 'Your data is stored in a private file in your GitHub account (a secret gist) and copied between your devices automatically. You only connect each device once.',
     syncStep1: 'Open GitHub to create an access key (only the "gist" permission is ticked):', syncStep1Btn: 'Create key',
