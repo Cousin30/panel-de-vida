@@ -1148,17 +1148,23 @@
   // pregunta a Google por qué no deja reproducir el archivo, para mostrarlo en pantalla
   async function driveReason(id) {
     if (!id || !S.driveKey) return '';
-    try {
-      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(S.driveKey)}`, { headers: { Range: 'bytes=0-1' } });
-      if (r.ok || r.status === 206) return '';
-      const j = await r.json().catch(() => ({}));
-      const reason = (j.error && ((j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || j.error.status || j.error.message)) || 'HTTP ' + r.status;
-      if (/quota/i.test(reason)) return t('whyQuota');
-      if (/rateLimit/i.test(reason)) return t('whyRate');
-      if (/referer|referrer/i.test(JSON.stringify(j))) return t('whyReferer');
-      if (/notFound/i.test(reason)) return t('driveErrShare');
-      return t('whyOther', reason);
-    } catch (e) { return t('syncOffline'); }
+    // 1) pregunta simple a la API de Drive (sin encabezados especiales)
+    let r;
+    try { r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=name&key=${encodeURIComponent(S.driveKey)}`, { cache: 'no-store' }); }
+    catch (e) {
+      // 2) ¿el TV llega a los servidores de Google?
+      try { await fetch('https://www.googleapis.com/discovery/v1/apis?fields=kind', { cache: 'no-store' }); return t('whyBlockedKey'); }
+      catch (e2) { return t('whyNoGoogle'); }
+    }
+    if (r.ok) return '';
+    const j = await r.json().catch(() => ({}));
+    const txt = JSON.stringify(j);
+    if (/referer|referrer/i.test(txt)) return t('whyReferer');
+    if (/quota/i.test(txt)) return t('whyQuota');
+    if (/rateLimit/i.test(txt)) return t('whyRate');
+    if (r.status === 404) return t('driveErrShare');
+    if (/API_KEY_INVALID|not valid/i.test(txt)) return t('driveErrKey');
+    return t('whyOther', (j.error && j.error.message) || 'HTTP ' + r.status);
   }
 
   function closePlayer() {

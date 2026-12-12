@@ -2,6 +2,8 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    whyNoGoogle: "Diagnóstico: este TV no logra conectarse a los servidores de Google (googleapis.com), aunque sí tiene internet. Suele pasar cuando el software del TV está desactualizado o la fecha y hora del TV están mal.",
+    whyBlockedKey: "Diagnóstico: el TV llega a Google, pero Google rechaza la clave desde este navegador. Quita la restricción «Sitios web» de la clave en Google Cloud (deja solo «Google Drive API»).",
     reconnecting: "Se cortó la conexión con Drive, reconectando sin perder el minuto…",
     retryPanel: "Volver al reproductor del panel",
     whyQuota: "Motivo según Google: este archivo superó su límite de reproducciones por ahora («cuota de descarga»). Suele liberarse en unas horas; mientras tanto se ve con el visor de Drive.",
@@ -124,6 +126,8 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    whyNoGoogle: "Diagnosis: this TV cannot reach Google servers (googleapis.com), even though it has internet. This usually happens when the TV software is outdated or its date and time are wrong.",
+    whyBlockedKey: "Diagnosis: the TV reaches Google, but Google rejects the key from this browser. Remove the Websites restriction from the key in Google Cloud (keep only Google Drive API).",
     reconnecting: "Lost the connection to Drive, reconnecting without losing your position…",
     retryPanel: "Back to the panel player",
     whyQuota: "Google says: this file reached its playback limit for now (download quota). It usually clears in a few hours; meanwhile it plays in the Drive viewer.",
