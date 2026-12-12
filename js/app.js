@@ -1156,15 +1156,22 @@
       try { await fetch('https://www.googleapis.com/discovery/v1/apis?fields=kind', { cache: 'no-store' }); return t('whyBlockedKey'); }
       catch (e2) { return t('whyNoGoogle'); }
     }
-    if (r.ok) return '';
+    if (r.ok) {
+      // la clave sirve; ahora probar la descarga del video en sí (Google a veces la bloquea aparte)
+      try { r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(S.driveKey)}`, { cache: 'no-store', headers: { Range: 'bytes=0-1' } }); }
+      catch (e) { return ''; }
+      if (r.ok || r.status === 206) { try { await r.body?.cancel(); } catch (e) { /* nada */ } return ''; }
+    }
     const j = await r.json().catch(() => ({}));
     const txt = JSON.stringify(j);
+    const raw = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || '';
+    if (/abusive/i.test(txt)) return t('whyAbuse');
     if (/referer|referrer/i.test(txt)) return t('whyReferer');
     if (/quota/i.test(txt)) return t('whyQuota');
     if (/rateLimit/i.test(txt)) return t('whyRate');
     if (r.status === 404) return t('driveErrShare');
     if (/API_KEY_INVALID|not valid/i.test(txt)) return t('driveErrKey');
-    return t('whyOther', (j.error && j.error.message) || 'HTTP ' + r.status);
+    return t('whyOther', (raw ? raw + ': ' : '') + ((j.error && j.error.message) || 'HTTP ' + r.status));
   }
 
   function closePlayer() {
