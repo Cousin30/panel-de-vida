@@ -978,7 +978,7 @@
     const played = $('.vp-played'), buf = $('.vp-buf'), thumb = $('.vp-thumb'), tip = $('.vp-tip'), time = $('.vp-time');
     const main = $('.vp-main'), center = $('.vp-center'), vol = $('.vp-vol'), rateB = $('.vp-rate');
     const touch = matchMedia('(hover: none)').matches;
-    let seeking = false, triedFallback = false;
+    let seeking = false, triedFallback = false, started = false, retries = 0, retrying = false;
 
     v.volume = pset.vol ?? 1; v.muted = !!pset.muted; vol.value = v.muted ? 0 : v.volume;
     v.playbackRate = pset.rate || 1; rateB.textContent = (pset.rate || 1) + '×';
@@ -1020,7 +1020,8 @@
 
     // eventos del video
     v.addEventListener('loadedmetadata', () => {
-      if (holder.pos && holder.pos < v.duration - 10) {
+      if (holder.pos && holder.pos < v.duration - 10 && retrying) { v.currentTime = holder.pos; retrying = false; tryPlay(); }
+      else if (holder.pos && holder.pos < v.duration - 10) {
         v.currentTime = holder.pos;
         const box = $('.vp-resume'); box.querySelector('span').textContent = t('resumingAt', fmtTime(holder.pos)); box.hidden = false;
         playing.timers.resume = setTimeout(() => { box.hidden = true; }, 6000);
@@ -1035,7 +1036,21 @@
     v.addEventListener('progress', paint);
     v.addEventListener('play', () => { setIcons(); showCtrl(); });
     v.addEventListener('pause', () => { setIcons(); showCtrl(); savePos(); });
-    v.addEventListener('waiting', () => st.classList.add('vp-loading'));
+    v.addEventListener('waiting', () => {
+      st.classList.add('vp-loading');
+      clearTimeout(playing.timers.stall);
+      playing.timers.stall = setTimeout(() => { if (started && !v.paused && v.readyState < 3) reconnect(); }, 20000);
+    });
+    v.addEventListener('playing', () => { started = true; retries = 0; clearTimeout(playing.timers.stall); });
+    // reconectar sin perder el minuto (Google a veces corta la conexión en videos largos)
+    const reconnect = () => {
+      if (!playing) return;
+      if (isFinite(v.currentTime) && v.currentTime > 1) holder.pos = v.currentTime;
+      retries++; retrying = true;
+      st.classList.add('vp-loading');
+      const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('reconnecting');
+      playing.timers.retry = setTimeout(() => { if (!playing) return; v.src = src.src + (src.src.includes('?') ? '&' : '?') + 'r=' + Date.now(); v.load(); }, 1200 * retries);
+    };
     ['playing', 'canplay', 'seeked'].forEach(ev => v.addEventListener(ev, () => st.classList.remove('vp-loading')));
     v.addEventListener('volumechange', () => { pset.vol = v.volume; pset.muted = v.muted; savePset(); vol.value = v.muted ? 0 : v.volume; setIcons(); });
     v.addEventListener('ended', () => {
@@ -1051,11 +1066,17 @@
     });
     v.addEventListener('error', () => {
       // Google Drive: si no deja reproducir el archivo directo (videos grandes), se usa su visor
+      if (started && retries < 4) { reconnect(); return; }
       if (src.fallback && !triedFallback) {
-        triedFallback = true;
+        triedFallback = true; savePos();
+        const code = v.error ? v.error.code : 0;
         playerEl.querySelector('.pl')?.classList.remove('immersive');
         st.outerHTML = `<div class="pl-stage">${iframeFor(src.fallback)}</div>`;
-        const n = playerEl.querySelector('.pl-note'); if (n) n.textContent = t('driveKeyErr');
+        const n = playerEl.querySelector('.pl-note');
+        if (n) {
+          n.innerHTML = `${esc(t('driveKeyErr'))} <button class="pill pl-retry" data-pl="retry">↻ ${esc(t('retryPanel'))}</button>`;
+          driveReason(src.driveId).then(r => { if (n.isConnected) n.querySelector('.pl-why')?.remove(), n.insertAdjacentHTML('beforeend', `<div class="pl-why">${esc(r || t('driveWhyTv', code))}</div>`); });
+        }
         return;
       }
       st.classList.remove('vp-loading');
@@ -1124,6 +1145,22 @@
     st.setAttribute('tabindex', '-1'); st.focus({ preventScroll: true });
   }
 
+  // pregunta a Google por qué no deja reproducir el archivo, para mostrarlo en pantalla
+  async function driveReason(id) {
+    if (!id || !S.driveKey) return '';
+    try {
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(S.driveKey)}`, { headers: { Range: 'bytes=0-1' } });
+      if (r.ok || r.status === 206) return '';
+      const j = await r.json().catch(() => ({}));
+      const reason = (j.error && ((j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || j.error.status || j.error.message)) || 'HTTP ' + r.status;
+      if (/quota/i.test(reason)) return t('whyQuota');
+      if (/rateLimit/i.test(reason)) return t('whyRate');
+      if (/referer|referrer/i.test(JSON.stringify(j))) return t('whyReferer');
+      if (/notFound/i.test(reason)) return t('driveErrShare');
+      return t('whyOther', reason);
+    } catch (e) { return t('syncOffline'); }
+  }
+
   function closePlayer() {
     if (!playerEl.classList.contains('open')) return;
     savePos(); stopTimers();
@@ -1139,6 +1176,7 @@
     const b = e.target.closest('[data-pl]'); if (!b) return;
     if (b.dataset.pl === 'close') closePlayer();
     else if (b.dataset.pl === 'next' && playing) openPlayer(playing.mid, b.dataset.ep);
+    else if (b.dataset.pl === 'retry' && playing) { const h = playing.holder, m = S.media.find(x => x.id === playing.mid); openPlayer(playing.mid, m && m.kind === 'series' ? h.id : undefined); }
   });
   // atajos de teclado mientras ves un video
   document.addEventListener('keydown', e => {

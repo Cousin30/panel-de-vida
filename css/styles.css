@@ -1192,3 +1192,5 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
   .mfeat.portrait .mhero-in, .mhero.portrait .mhero-in { padding-top: 0; }
   .mfeat.portrait, .mhero.portrait { min-height: 520px; }
 }
+.pl-note .pl-retry { margin-left: 8px; padding: 4px 10px; font-size: 12px; background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .2); }
+.pl-why { margin-top: 6px; color: #f4a067; font-size: 12.5px; line-height: 1.45; max-width: 900px; }

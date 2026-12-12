@@ -2,6 +2,13 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    reconnecting: "Se cortó la conexión con Drive, reconectando sin perder el minuto…",
+    retryPanel: "Volver al reproductor del panel",
+    whyQuota: "Motivo según Google: este archivo superó su límite de reproducciones por ahora («cuota de descarga»). Suele liberarse en unas horas; mientras tanto se ve con el visor de Drive.",
+    whyRate: "Motivo según Google: demasiadas solicitudes seguidas. Espera un minuto y toca «Volver al reproductor del panel».",
+    whyReferer: "Motivo según Google: la clave no acepta este navegador (restricción «Sitios web»). En la clave de Google Cloud, cambia «Restricciones de aplicaciones» a «Ninguno» y deja solo «Google Drive API».",
+    whyOther: "Motivo según Google: {0}",
+    driveWhyTv: "Google sí entrega el archivo, pero el reproductor de este navegador se cortó (código {0}). Si en el TV pasa siempre, quita la restricción «Sitios web» de la clave en Google Cloud (deja solo «Google Drive API»).",
     showKey: 'Ver', tokenLen: 'La llave debe tener 40 caracteres y tiene {0}. Toca 👁 Ver para revisarla.',
     cover: "Portada",
     ph_cover: "Link de la portada (opcional): imagen de Google Drive",
@@ -117,6 +124,13 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    reconnecting: "Lost the connection to Drive, reconnecting without losing your position…",
+    retryPanel: "Back to the panel player",
+    whyQuota: "Google says: this file reached its playback limit for now (download quota). It usually clears in a few hours; meanwhile it plays in the Drive viewer.",
+    whyRate: "Google says: too many requests in a row. Wait a minute and tap \"Back to the panel player\".",
+    whyReferer: "Google says: the key does not accept this browser (Websites restriction). In Google Cloud, set Application restrictions to None and keep only Google Drive API.",
+    whyOther: "Google says: {0}",
+    driveWhyTv: "Google does deliver the file, but this browser player stopped (code {0}). If it always happens on the TV, remove the Websites restriction from the key (keep only Google Drive API).",
     showKey: 'Show', tokenLen: 'The key must be 40 characters long and has {0}. Tap 👁 Show to check it.',
     cover: "Cover",
     ph_cover: "Cover link (optional): image from Google Drive",
