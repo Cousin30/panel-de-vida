@@ -860,8 +860,20 @@
         </div>
         <div class="ep-act">${UI.mediaEdit
           ? `<button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="-1" ${i ? '' : 'disabled'} aria-label="↑">↑</button><button class="mini-btn" data-act="epMove" data-id="${e.id}" data-v="1" ${i < eps.length - 1 ? '' : 'disabled'} aria-label="↓">↓</button><button class="x" data-act="epDel" data-id="${e.id}" aria-label="${t('del')}">×</button>`
-          : check(e.watched, 'epWatched', `data-id="${e.id}"`) + `<button class="ep-del" data-act="epDel" data-id="${e.id}" title="${t('delEpisode')}" aria-label="${t('delEpisode')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>`}</div>
-      </div>`;
+          : check(e.watched, 'epWatched', `data-id="${e.id}"`) + `<button class="ep-edit ${UI.epEditId === e.id ? 'on' : ''}" data-act="epEdit" data-id="${e.id}" title="${t('editEpisode')}" aria-label="${t('editEpisode')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>`}</div>
+      </div>` + (UI.epEditId === e.id ? `<form class="ep-editor" data-form="epSave">
+        <input type="hidden" name="id" value="${e.id}">
+        <div class="ep-editor-h"><b>✎ ${t('editEpisode')} ${i + 1}</b></div>
+        <label class="lab-s">${t('epName')}</label>
+        <input class="field full-in" name="title" value="${esc(e.title || '')}" placeholder="${t('episodeN', i + 1)}" maxlength="120">
+        <label class="lab-s">${t('epLink')}</label>
+        <input class="field full-in" name="url" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(e.url || '')}" placeholder="https://…" required>
+        <div class="ep-editor-btns">
+          <button class="btn-ink">✓ ${t('save')}</button>
+          <button type="button" class="pill" data-act="epEdit" data-id="">${t('cancel')}</button>
+          <button type="button" class="pill danger ep-editor-del" data-act="epDel" data-id="${e.id}">🗑 ${t('delEpisode')}</button>
+        </div>
+      </form>` : '');
     }).join('');
     return hero + edit + `<div class="eps-h"><h3>${t('episodes')}</h3><span class="muted">${t('nSeen', w)} / ${eps.length}</span>
       ${eps.length && !UI.epForm ? `<button class="pill" data-act="epAddToggle">＋ ${t('addEpisode')}</button>` : ''}</div>`
@@ -1476,7 +1488,7 @@
       if (UI.mediaForm) setTimeout(() => document.querySelector('form[data-form="media"] input[name=title]')?.focus(), 60);
     },
     mediaOpen(el) { UI.mediaView = UI.mediaId = el.dataset.id; UI.mediaEdit = false; UI.epForm = false; window.scrollTo(0, 0); render({ enter: true }); },
-    mediaBack() { UI.mediaView = null; UI.mediaEdit = false; window.scrollTo(0, 0); render({ enter: true }); },
+    mediaBack() { UI.epEditId = null; UI.mediaView = null; UI.mediaEdit = false; window.scrollTo(0, 0); render({ enter: true }); },
     mediaEdit() { UI.mediaEdit = !UI.mediaEdit; render(); },
     epAddToggle() { UI.epForm = !UI.epForm; render(); if (UI.epForm) setTimeout(() => document.querySelector('form[data-form="episode"] input[name=url]')?.focus(), 60); },
     epMove(el) {
@@ -1494,20 +1506,25 @@
       m.touched = Date.now(); commit();
     },
     epWatched(el) { const m = curMedia(), e = m && m.episodes.find(x => x.id === el.dataset.id); if (e) { e.watched = !e.watched; updateStatus(m); commit(); } },
+    epEdit(el) {
+      const id = el.dataset.id || null;
+      UI.epEditId = UI.epEditId === id ? null : id; render();
+      if (UI.epEditId) setTimeout(() => { const f = document.querySelector('.ep-editor'); f?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+    },
     epDel(el) {
       const m = curMedia(); if (!m) return;
       const i = m.episodes.findIndex(x => x.id === el.dataset.id); if (i < 0) return;
       const ep = m.episodes[i], name = ep.title || t('episodeN', i + 1);
       if (!confirm(t('delEpisodeQ', name))) return;
       const go = () => {
-        m.episodes.splice(i, 1); updateStatus(m); commit();
+        m.episodes.splice(i, 1); UI.epEditId = null; updateStatus(m); commit();
         // se puede deshacer durante unos segundos
         toastAction(t('epDeleted', name), t('undo'), () => {
           const mm = S.media.find(x => x.id === m.id); if (!mm || mm.episodes.some(x => x.id === ep.id)) return;
           mm.episodes.splice(Math.min(i, mm.episodes.length), 0, ep); updateStatus(mm); newId = ep.id; commit();
         });
       };
-      const row = el.closest('.ep, .row'); if (row && !REDUCED.matches) { row.classList.add('row-out'); setTimeout(go, 230); } else go();
+      const row = el.closest('.ep-editor')?.previousElementSibling || el.closest('.ep, .row'); if (row && !REDUCED.matches) { row.classList.add('row-out'); setTimeout(go, 230); } else go();
     },
     mediaDel() {
       const m = curMedia(); if (!m || !confirm(t('delMediaQ'))) return;
@@ -1608,6 +1625,13 @@
       const o = { title, kind, url: kind === 'movie' ? url : '', cover: safeUrl(f.cover), episodes: [], status: 'todo', touched: Date.now() };
       if (kind === 'series' && url) o.episodes.push({ id: uid(), title: '', url, watched: false });
       mk(S.media, o); UI.mediaForm = false;
+    },
+    epSave: f => {
+      const m = curMedia(), ep = m && m.episodes.find(x => x.id === f.id); if (!ep) return false;
+      const url = safeUrl(f.url); if (!url) { toast(t('badUrl')); return false; }
+      if (url !== ep.url) { ep.pos = 0; ep.dur = 0; } // otro archivo: empieza desde cero
+      ep.title = (f.title || '').trim(); ep.url = url; m.touched = Date.now();
+      UI.epEditId = null; toast('✓ ' + t('saved2'));
     },
     episode: f => {
       const m = curMedia(), url = safeUrl(f.url);

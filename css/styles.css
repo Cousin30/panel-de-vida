@@ -1211,3 +1211,24 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
 .toast-act button { padding: 6px 14px; border-radius: 99px; font-weight: 700; background: rgba(128, 128, 128, .25); color: inherit; }
 .toast-act button:hover { background: rgba(128, 128, 128, .4); }
 .toast-act { animation: toastIn .45s cubic-bezier(.34, 1.56, .64, 1), toastOut .3s ease-in 5.7s forwards; }
+
+/* editar episodio */
+.ep-edit {
+  width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--muted);
+  transition: background .2s, color .2s, transform .15s;
+}
+.ep-edit svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ep-edit:hover, .ep-edit.on { background: var(--soft); color: var(--text); }
+.ep-edit.on { color: var(--orange); }
+.ep-edit:active { transform: scale(.88); }
+.ep-editor {
+  margin: -4px 0 6px; padding: 16px 18px; border-radius: 0 0 18px 18px; background: var(--card-2);
+  border: 1px solid var(--orange); border-top: 0; box-shadow: var(--shadow);
+  animation: editorIn .35s cubic-bezier(.2, .9, .3, 1); transform-origin: top;
+}
+@keyframes editorIn { from { opacity: 0; transform: scaleY(.85) translateY(-6px); } }
+.ep-editor-h { font-size: 14px; margin-bottom: 4px; }
+.ep-editor-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.ep-editor-del { margin-left: auto; }
+@media (max-width: 760px) { .ep-editor-del { margin-left: 0; width: 100%; justify-content: center; } }
+@media (max-width: 760px) { .toast { bottom: calc(100px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); white-space: normal; } }

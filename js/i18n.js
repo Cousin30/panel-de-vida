@@ -2,6 +2,7 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    editEpisode: 'Editar episodio', epName: 'Nombre del episodio', epLink: 'Link del video', save: 'Guardar', saved2: 'Cambios guardados',
     delEpisode: 'Eliminar episodio', delEpisodeQ: '¿Eliminar «{0}» de la serie? (El archivo de video no se borra de donde lo subiste)', epDeleted: 'Eliminado: {0}', undo: 'Deshacer',
     techDetails: 'Detalles técnicos',
     whyAbuse: 'Motivo según Google: marcó este archivo y bloqueó su descarga por la API (suele pasar con contenido protegido por derechos de autor). Solo se puede ver con el visor de Drive.',
@@ -129,6 +130,7 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    editEpisode: 'Edit episode', epName: 'Episode name', epLink: 'Video link', save: 'Save', saved2: 'Changes saved',
     delEpisode: 'Delete episode', delEpisodeQ: 'Remove "{0}" from the show? (The video file is not deleted from where you uploaded it)', epDeleted: 'Deleted: {0}', undo: 'Undo',
     techDetails: 'Technical details',
     whyAbuse: 'Google says: it flagged this file and blocked downloading it through the API (common with copyrighted content). It can only be watched in the Drive viewer.',
