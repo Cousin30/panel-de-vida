@@ -1167,7 +1167,7 @@
     });
     v.addEventListener('timeupdate', () => {
       if (!seeking) paint();
-      const n = Date.now(); if (n - lastPosSave > 5000) { lastPosSave = n; savePos(true); }
+      const n = Date.now(); if (n - lastPosSave > 10000) { lastPosSave = n; (window.requestIdleCallback || setTimeout)(() => savePos(true), { timeout: 2000 }); }
     });
     v.addEventListener('progress', paint);
     v.addEventListener('play', () => { setIcons(); showCtrl(); });

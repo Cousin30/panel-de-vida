@@ -1311,3 +1311,24 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 #player.rot .vp-main { background: rgba(0, 0, 0, .35); }
+
+/* =====================================================
+   VIDEO MÁS FLUIDO: mientras el reproductor está abierto, nada se anima ni se difumina detrás
+   ===================================================== */
+body.no-scroll #app { visibility: hidden; }
+body.no-scroll::before, body.no-scroll::after { animation: none; display: none; }
+/* los difuminados (blur) encima del video obligan al celular a recalcular cada cuadro: se cambian por fondos sólidos */
+#player .vp-center, #player .vp-resume, #player .vp-next, #player .pl .circ, #player .pl .pill,
+#player .pl.immersive .pl-top .circ, #player .pl.immersive .pl-top .pill {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+#player .vp-center { background: rgba(20, 20, 22, .55); }
+#player .vp-resume, #player .vp-next { background: rgba(20, 20, 22, .9); }
+#player .pl.immersive .pl-top .circ, #player .pl.immersive .pl-top .pill { background: rgba(20, 20, 22, .6); }
+
+/* =====================================================
+   iPHONE: más espacio arriba para que el título no quede debajo del difuminado de la isla dinámica
+   ===================================================== */
+@media (max-width: 760px) {
+  #app { padding-top: calc(env(safe-area-inset-top) + 26px); }
+}
