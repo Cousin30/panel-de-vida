@@ -1301,3 +1301,13 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
 .vp:focus, .vp:focus-visible, #player:focus, #player .pl:focus { outline: none; }
 #player:fullscreen, #player:-webkit-full-screen { outline: none; border: 0; }
 #player .pl.immersive, #player .pl.immersive .pl-stage { border: 0; box-shadow: none; }
+
+/* modo horizontal en iPhone: botones más separados del borde de la isla dinámica y con más contraste */
+#player.rot .pl.immersive .pl-top { padding: 16px calc(env(safe-area-inset-bottom) + 18px) 44px calc(env(safe-area-inset-top) + 30px); }
+#player.rot .pl.immersive .vp-ctrl { padding: 0 calc(env(safe-area-inset-bottom) + 18px) 14px calc(env(safe-area-inset-top) + 26px); }
+#player.rot .vp-resume { left: calc(env(safe-area-inset-top) + 30px); }
+#player .pl.immersive .pl-top .circ, #player .pl.immersive .pl-top .pill {
+  background: rgba(0, 0, 0, .5); border-color: rgba(255, 255, 255, .28);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+#player.rot .vp-main { background: rgba(0, 0, 0, .35); }
