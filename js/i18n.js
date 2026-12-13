@@ -2,6 +2,7 @@
 // Para cambiar un texto, edítalo aquí. {0}, {1}… se sustituyen por valores.
 window.I18N = {
   es: {
+    nextShort: 'Siguiente',
     rotate: 'Girar pantalla',
     dlPlayErr: 'No se pudo abrir el episodio descargado. Bórralo (✓ verde) y vuelve a descargarlo con internet.',
     dlStart: "Descargar",
@@ -149,6 +150,7 @@ window.I18N = {
     cat_bills: 'Facturas y suscripciones', cat_fun: 'Ocio', cat_clothes: 'Ropa', cat_health: 'Salud', cat_other: 'Otros'
   },
   en: {
+    nextShort: 'Next',
     rotate: 'Rotate screen',
     dlPlayErr: 'Could not open the downloaded episode. Delete it (green ✓) and download it again while online.',
     dlStart: "Download",

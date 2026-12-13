@@ -1027,6 +1027,7 @@
     pip: svgI('<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11.5" width="7" height="5.5" rx="1.2" class="fp"/>', false),
     fs: svgI('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', false),
     rot: svgI('<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M3 14a9 9 0 0 0 7 6.8M21 10a9 9 0 0 0-7-6.8"/><path d="M10.5 18.5l-.5 2.3 2.3.7M13.5 5.5l.5-2.3-2.3-.7"/>', false),
+    next: svgI('<path d="M5.5 6v12l9-6z"/><path d="M16.5 6h2.2v12h-2.2z"/>'),
     fsx: svgI('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>', false)
   };
 
@@ -1039,7 +1040,7 @@
     if (!src) { toast(t('noLink')); return; }
     if (playing) { savePos(); stopTimers(); }
     const holder = ep || m, idx = ep ? eps.indexOf(ep) : -1, next = ep ? eps.slice(idx + 1).find(e => safeUrl(e.url)) : null;
-    playing = { mid, holder, timers: {} };
+    playing = { mid, holder, timers: {}, nextId: next ? next.id : null };
     if (m.status === 'todo') m.status = 'watching';
     m.touched = Date.now(); save();
     const title = ep ? `${m.title} · ${ep.title || t('episodeN', idx + 1)}` : m.title;
@@ -1079,6 +1080,7 @@
           <button class="vp-b vp-main" data-vp="toggle" aria-label="${t('play')}">${IC.play}</button>
           <button class="vp-b" data-vp="rew" aria-label="−10 s">${IC.rew}</button>
           <button class="vp-b" data-vp="fwd" aria-label="+10 s">${IC.fwd}</button>
+          ${next ? `<button class="vp-b vp-nextb" data-pl="next" data-ep="${next.id}" title="${t('nextEp')}: ${esc(nextTitle)}" aria-label="${t('nextEp')}">${IC.next}<span class="vp-nextl">${t('nextShort')}</span></button>` : ''}
           <span class="vp-time">0:00 / 0:00</span>
           <span class="vp-sp"></span>
           <button class="vp-b vp-rate" data-vp="rate" aria-label="${t('speed')}">1×</button>
@@ -1355,6 +1357,7 @@
     if (!playerEl.classList.contains('open') || !playing || !playing.api || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const A = playing.api, k = e.key.toLowerCase();
     if (k === 'enter' && e.target.closest && e.target.closest('button, a')) return;
+    if ((k === 'n' || k === 'mediatracknext') && playing.nextId) { e.preventDefault(); openPlayer(playing.mid, playing.nextId); return; }
     const map = { ' ': A.toggle, k: A.toggle, enter: A.toggle, mediaplaypause: A.toggle, mediaplay: A.toggle, mediapause: A.toggle,
       mediafastforward: () => A.seekBy(10, 'r'), mediarewind: () => A.seekBy(-10, 'l'), arrowleft: () => A.seekBy(-5, 'l'), arrowright: () => A.seekBy(5, 'r'), j: () => A.seekBy(-10, 'l'), l: () => A.seekBy(10, 'r'),
       f: A.toggleFs, m: A.mute, arrowup: () => A.vol(0.1), arrowdown: () => A.vol(-0.1) };
