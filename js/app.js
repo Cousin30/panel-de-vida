@@ -982,11 +982,28 @@
     } else save();
   }
   // pantalla completa al darle play (en el iPhone el reproductor ya ocupa toda la pantalla)
+  // El iPhone no deja poner una página en pantalla completa ni girarla sola: ahí el reproductor ya ocupa
+  // toda la pantalla y, si el celular está vertical, se gira 90° por dentro para verse en horizontal (como Netflix).
+  const IS_PHONE = /iPhone|iPod|Android.+Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
+  const CAN_FS = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && !/iPhone|iPod/i.test(navigator.userAgent);
+  let wantLand = true; // el usuario puede volver a vertical con el botón de girar
+  function applyRotation() {
+    const de = document.documentElement;
+    de.style.setProperty('--app-w', innerWidth + 'px'); de.style.setProperty('--app-h', innerHeight + 'px');
+    const on = IS_PHONE && wantLand && innerHeight > innerWidth && playerEl.classList.contains('open') && !!playerEl.querySelector('.pl.immersive');
+    playerEl.classList.toggle('rot', on);
+  }
+  window.addEventListener('resize', applyRotation);
+  window.addEventListener('orientationchange', () => setTimeout(applyRotation, 250));
+  const isRot = () => playerEl.classList.contains('rot');
+  // posición del dedo/mouse a lo largo de un elemento (si está girado, se mide de arriba hacia abajo)
+  const along = (e, r) => isRot() ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
   function goFull() {
-    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (!CAN_FS || document.fullscreenElement || document.webkitFullscreenElement) return;
     try {
-      if (playerEl.requestFullscreen) playerEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-      else if (playerEl.webkitRequestFullscreen) playerEl.webkitRequestFullscreen();
+      const done = () => { try { screen.orientation && screen.orientation.lock && IS_PHONE && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* nada */ } };
+      if (playerEl.requestFullscreen) playerEl.requestFullscreen({ navigationUI: 'hide' }).then(done).catch(() => {});
+      else if (playerEl.webkitRequestFullscreen) { playerEl.webkitRequestFullscreen(); done(); }
     } catch (e) { /* no permitido: se queda a pantalla de la ventana */ }
   }
   // // Reproductor propio del panel (para .mp4, Dropbox y Google Drive). YouTube y Vimeo usan el suyo dentro del mismo marco.
@@ -1009,6 +1026,7 @@
     mute: svgI('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="fp"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>', false),
     pip: svgI('<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11.5" width="7" height="5.5" rx="1.2" class="fp"/>', false),
     fs: svgI('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', false),
+    rot: svgI('<rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M3 14a9 9 0 0 0 7 6.8M21 10a9 9 0 0 0-7-6.8"/><path d="M10.5 18.5l-.5 2.3 2.3.7M13.5 5.5l.5-2.3-2.3-.7"/>', false),
     fsx: svgI('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>', false)
   };
 
@@ -1037,7 +1055,7 @@
         <a class="pill" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ <span class="hide-m">${t('openNew')}</span></a></div>
       ${stage}</div>`;
     playerEl.classList.add('open'); document.body.classList.add('no-scroll');
-    goFull();
+    goFull(); applyRotation();
     if (src.kind === 'video') initVideo(src, holder, m, ep, next, title);
     else playerEl.querySelector('[data-pl=close]')?.focus({ preventScroll: true });
   }
@@ -1066,7 +1084,7 @@
           <button class="vp-b vp-rate" data-vp="rate" aria-label="${t('speed')}">1×</button>
           <span class="vp-volw"><button class="vp-b" data-vp="mute" aria-label="${t('volume')}">${IC.vol}</button><input class="vp-vol" type="range" min="0" max="1" step="0.05" aria-label="${t('volume')}"></span>
           ${pipOk ? `<button class="vp-b" data-vp="pip" aria-label="PiP">${IC.pip}</button>` : ''}
-          <button class="vp-b" data-vp="fs" aria-label="${t('fullscreen')}">${IC.fs}</button>
+          <button class="vp-b" data-vp="fs" aria-label="${CAN_FS ? t('fullscreen') : t('rotate')}">${CAN_FS ? IC.fs : IC.rot}</button>
         </div>
       </div>
     </div>`;
@@ -1084,7 +1102,7 @@
     const played = $('.vp-played'), buf = $('.vp-buf'), thumb = $('.vp-thumb'), tip = $('.vp-tip'), time = $('.vp-time');
     const main = $('.vp-main'), center = $('.vp-center'), vol = $('.vp-vol'), rateB = $('.vp-rate');
     const touch = matchMedia('(hover: none)').matches;
-    let seeking = false, triedFallback = false, started = false, retries = 0, retrying = false, triedAlt = false;
+    let seeking = false, triedFallback = false, started = false, retries = 0, retrying = false, triedAlt = false, overUI = false;
 
     v.volume = pset.vol ?? 1; v.muted = !!pset.muted; vol.value = v.muted ? 0 : v.volume;
     v.playbackRate = pset.rate || 1; rateB.textContent = (pset.rate || 1) + '×';
@@ -1105,7 +1123,7 @@
     const showCtrl = () => {
       st.classList.add('vp-show');
       clearTimeout(playing && playing.timers.hide);
-      if (playing && !v.paused) playing.timers.hide = setTimeout(() => { if (!seeking && !v.paused) st.classList.remove('vp-show'); }, 2600);
+      if (playing && !v.paused) playing.timers.hide = setTimeout(() => { if (!seeking && !v.paused && !overUI) st.classList.remove('vp-show'); }, 3500);
     };
     const setIcons = () => {
       const ic = v.paused ? IC.play : IC.pause;
@@ -1127,10 +1145,10 @@
     };
     const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     const toggleFs = () => {
+      // iPhone: no hay pantalla completa para páginas; el botón cambia entre horizontal y vertical
+      if (!CAN_FS) { wantLand = !(isRot() || (wantLand && innerHeight > innerWidth)); applyRotation(); showCtrl(); return; }
       if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else if (playerEl.requestFullscreen) playerEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen());
-      else if (playerEl.webkitRequestFullscreen) playerEl.webkitRequestFullscreen();
-      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone: pantalla completa nativa
+      else goFull();
     };
     playing.api = { toggle, seekBy, toggleFs, v, showCtrl, vol: d => { v.muted = false; v.volume = Math.max(0, Math.min(1, v.volume + d)); }, mute: () => { v.muted = !v.muted; } };
 
@@ -1227,7 +1245,7 @@
       if (e.target.closest('.vp-ctrl, .vp-next')) return;
       // toque en el video
       if (touch) {
-        const r = st.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+        const r = st.getBoundingClientRect(), x = along(e, r);
         const now = Date.now(), last = playing.lastTap || 0;
         playing.lastTap = now;
         if (now - last < 300 && (x < 0.35 || x > 0.65)) { clearTimeout(playing.timers.tap); seekBy(x < 0.5 ? -10 : 10, x < 0.5 ? 'l' : 'r'); showCtrl(); return; }
@@ -1236,14 +1254,21 @@
       } else toggle();
     });
     st.addEventListener('dblclick', e => { if (!touch && !e.target.closest('.vp-ctrl, .vp-next')) toggleFs(); });
-    st.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showCtrl(); });
-    st.addEventListener('mouseleave', () => { if (!v.paused && !seeking) st.classList.remove('vp-show'); });
+    // el mouse se mueve por todo el reproductor (barra de arriba incluida): mostrar controles
+    const plBox = playerEl.querySelector('.pl');
+    plBox.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showCtrl(); });
+    plBox.addEventListener('mouseleave', () => { overUI = false; if (!v.paused && !seeking) st.classList.remove('vp-show'); });
+    playerEl.querySelectorAll('.pl-top, .vp-ctrl').forEach(el => {
+      el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { overUI = true; showCtrl(); } });
+      el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { overUI = false; showCtrl(); } });
+      el.addEventListener('touchstart', () => showCtrl(), { passive: true });
+    });
     vol.addEventListener('input', () => { v.volume = +vol.value; v.muted = +vol.value === 0; });
     document.addEventListener('fullscreenchange', () => { const b = st.querySelector('[data-vp=fs]'); if (b) b.innerHTML = fsOn() ? IC.fsx : IC.fs; });
 
     // barra de progreso (arrastrable con el dedo o el mouse)
     const bar = $('.vp-bar');
-    const ratio = e => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+    const ratio = e => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, along(e, r))); };
     const preview = p => { played.style.width = p * 100 + '%'; thumb.style.left = p * 100 + '%'; tip.style.left = p * 100 + '%'; tip.textContent = fmtTime(p * (v.duration || 0)); };
     bar.addEventListener('pointerdown', e => {
       seeking = true; bar.setPointerCapture(e.pointerId); st.classList.add('vp-seeking'); preview(ratio(e)); showCtrl();
@@ -1314,7 +1339,8 @@
     if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
     const v = playerEl.querySelector('video'); if (v) v.pause();
     playing = null;
-    playerEl.classList.remove('open'); document.body.classList.remove('no-scroll');
+    playerEl.classList.remove('open', 'rot'); document.body.classList.remove('no-scroll'); wantLand = true;
+    try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) { /* nada */ }
     setTimeout(() => { if (!playerEl.classList.contains('open')) playerEl.innerHTML = ''; }, 350);
     render();
   }

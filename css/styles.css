@@ -1270,3 +1270,21 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
 }
 .dl-usage { margin: -8px 0 18px; }
 .dl-usage:empty { display: none; }
+
+/* =====================================================
+   CELULAR VERTICAL: el reproductor se gira 90° para verse en horizontal
+   ===================================================== */
+#player.rot .pl.immersive {
+  left: var(--app-w, 100vw); top: 0; right: auto; bottom: auto;
+  width: var(--app-h, 100vh); height: var(--app-w, 100vw);
+  transform: rotate(90deg); transform-origin: top left;
+}
+#player.open.rot .pl.immersive { transform: rotate(90deg); }
+/* ya girado, el "arriba" físico (donde está la isla dinámica) queda a la izquierda del video */
+#player.rot .pl.immersive .pl-top { padding: 14px max(18px, env(safe-area-inset-bottom)) 40px max(18px, env(safe-area-inset-top)); }
+#player.rot .pl.immersive .vp-ctrl { padding: 0 max(14px, env(safe-area-inset-bottom)) 10px max(14px, env(safe-area-inset-top)); }
+#player.rot .vp-resume { left: max(18px, env(safe-area-inset-top)); bottom: 84px; right: auto; }
+#player.rot .vp-next { bottom: 70px; }
+#player.rot .vp-volw { display: none; }
+/* el botón X siempre fácil de tocar */
+.pl-top [data-pl=close] { width: 42px; height: 42px; flex: none; }
