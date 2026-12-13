@@ -1296,3 +1296,8 @@ html.tv .mrow-s { padding-top: 20px; padding-bottom: 26px; margin-top: -20px; }
 @media (max-width: 760px) { .vp-nextl { display: none; } .vp-nextb { padding: 0; width: 36px; } }
 #player.rot .vp-nextl { display: inline; }
 #player.rot .vp-nextb { width: auto; padding: 0 12px 0 8px; }
+
+/* sin línea blanca alrededor del video (es el borde de "enfocado" que pone el navegador) */
+.vp:focus, .vp:focus-visible, #player:focus, #player .pl:focus { outline: none; }
+#player:fullscreen, #player:-webkit-full-screen { outline: none; border: 0; }
+#player .pl.immersive, #player .pl.immersive .pl-stage { border: 0; box-shadow: none; }
