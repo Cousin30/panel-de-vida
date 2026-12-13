@@ -707,7 +707,17 @@
   const MEDIA_GRAD = [['#f6c7a3', '#ef8a3d'], ['#f2a5b6', '#8c6ad6'], ['#b9e2c4', '#4b8fd8'], ['#f3d27a', '#e2574c'], ['#a8e0e1', '#5fb878']];
   const hashIdx = str => [...(str || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % MEDIA_GRAD.length;
   const curMedia = () => S.media.find(x => x.id === UI.mediaId);
-  const nextEp = m => { const e = m.episodes || []; return e.find(x => !x.watched && safeUrl(x.url)) || e.find(x => safeUrl(x.url)) || null; };
+  // «Vas en»: el último episodio que abriste (si lo terminaste, el siguiente); si no hay registro, el último que empezaste
+  const nextEp = m => {
+    const e = m.episodes || [], ok = x => !!safeUrl(x.url);
+    let li = m.lastEp ? e.findIndex(x => x.id === m.lastEp) : -1;
+    if (li < 0) { for (let i = e.length - 1; i >= 0; i--) if (!e[i].watched && (e[i].pos || 0) > 0) { li = i; break; } }
+    if (li >= 0) {
+      if (!e[li].watched && ok(e[li])) return e[li];
+      const after = e.slice(li + 1).find(x => !x.watched && ok(x)); if (after) return after;
+    }
+    return e.find(x => !x.watched && ok(x)) || e.find(ok) || null;
+  };
   function updateStatus(m, movieEnded) {
     if (m.kind === 'series') {
       const e = m.episodes || [], w = e.filter(x => x.watched).length;
@@ -1042,6 +1052,7 @@
     const holder = ep || m, idx = ep ? eps.indexOf(ep) : -1, next = ep ? eps.slice(idx + 1).find(e => safeUrl(e.url)) : null;
     playing = { mid, holder, timers: {}, nextId: next ? next.id : null };
     if (m.status === 'todo') m.status = 'watching';
+    if (ep) m.lastEp = ep.id;
     m.touched = Date.now(); save();
     const title = ep ? `${m.title} · ${ep.title || t('episodeN', idx + 1)}` : m.title;
     const nextTitle = next ? (next.title || t('episodeN', eps.indexOf(next) + 1)) : '';
