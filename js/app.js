@@ -960,6 +960,30 @@
     delete OFF[k]; saveOff(); tellSw(); render();
   }
   // espacio usado por las descargas en este dispositivo
+  // ---------- PRECARGA (video más fluido) ----------
+  // Mientras ves un episodio, se baja completo en segundo plano a una copia temporal del dispositivo;
+  // cuando termina, el reproductor sigue desde esa copia (sin las micro-pausas de internet). Se guardan las 2 últimas.
+  const TEMP_CACHE = 'pv-temp-v1', TEMP_K = 'pv.temp';
+  let TEMP = (() => { try { return JSON.parse(localStorage.getItem(TEMP_K)) || []; } catch (e) { return []; } })();
+  const saveTemp = () => { try { localStorage.setItem(TEMP_K, JSON.stringify(TEMP)); } catch (e) { /* nada */ } };
+  async function tempFetch(src, signal) {
+    const k = dlKeyOf(src);
+    const res = await fetch(src.src, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal });
+    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+    const c = await caches.open(TEMP_CACHE);
+    await c.put(src.src, new Response(res.body, { headers: { 'Content-Type': res.headers.get('content-type') || 'video/mp4' } }));
+    TEMP = TEMP.filter(x => x.k !== k); TEMP.push({ k, url: src.src, at: Date.now() });
+    while (TEMP.length > 2) { const old = TEMP.shift(); try { await c.delete(old.url, { ignoreSearch: true }); } catch (e) { /* nada */ } }
+    saveTemp();
+  }
+  async function cachedBlob(cacheName, src) {
+    const c = await caches.open(cacheName);
+    const r = await c.match(src.src, { ignoreSearch: true });
+    if (!r) return null;
+    const b = await r.blob();
+    return b && b.size ? (b.type ? b : new Blob([b], { type: 'video/mp4' })) : null;
+  }
+
   let dlUsage = '';
   async function refreshUsage() {
     const used = Object.values(OFF).reduce((a, x) => a + (x.size || 0), 0);
@@ -1094,6 +1118,7 @@
 
   function stopTimers() {
     if (!playing) return;
+    if (playing.bgAc) { try { playing.bgAc.abort(); } catch (e) { /* nada */ } }
     Object.values(playing.timers).forEach(x => { clearTimeout(x); clearInterval(x); });
     playing.timers = {};
   }
@@ -1110,17 +1135,39 @@
     v.playbackRate = pset.rate || 1; rateB.textContent = (pset.rate || 1) + '×';
     // si el episodio está descargado, se lee el archivo guardado en el dispositivo (funciona sin internet, también en iPhone)
     const localKey = dlKeyOf(src);
-    if (OFF[localKey] && 'caches' in window) {
+    const inTemp = !OFF[localKey] && TEMP.some(x => x.k === localKey);
+    const canPreload = !tvMode && 'caches' in window && !src.drive && !OFF[localKey] && !inTemp;
+    if ((OFF[localKey] || inTemp) && 'caches' in window) {
       playing.local = true;
-      caches.open(OFFLINE_CACHE).then(c => c.match(src.src, { ignoreSearch: true })).then(r => r ? r.blob() : null).then(b => {
+      cachedBlob(OFF[localKey] ? OFFLINE_CACHE : TEMP_CACHE, src).then(b => {
         if (!playing || !v.isConnected) return;
-        if (b && b.size) { playing.blobUrl = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); v.src = playing.blobUrl; }
-        else { playing.local = false; delete OFF[localKey]; saveOff(); v.src = src.src; }
-        if (!playing.local) tryPlay();
+        if (b) { playing.blobUrl = URL.createObjectURL(b); v.src = playing.blobUrl; }
+        else {
+          playing.local = false; v.src = src.src;
+          if (OFF[localKey]) { delete OFF[localKey]; saveOff(); } else { TEMP = TEMP.filter(x => x.k !== localKey); saveTemp(); }
+        }
+        tryPlay();
       }).catch(() => { playing.local = false; v.src = src.src; tryPlay(); });
     } else v.src = src.src;
     const tryPlay = () => { const p = v.play(); if (p && p.catch) p.catch(() => { st.classList.add('vp-paused'); showCtrl(); }); };
-    tryPlay();
+    if (!playing.local) tryPlay();
+    // cuando la copia temporal está lista, seguir desde ella en el mismo segundo
+    const swapToLocal = async () => {
+      if (!playing || playing.local || !v.isConnected) return;
+      let b = null; try { b = await cachedBlob(TEMP_CACHE, src); } catch (e) { /* nada */ }
+      if (!b || !playing || playing.local || !v.isConnected) return;
+      const t0 = v.currentTime, wasPlaying = !v.paused, rate = v.playbackRate;
+      playing.local = true; playing.blobUrl = URL.createObjectURL(b);
+      holder.pos = t0; retrying = true; // el manejador de "metadatos" vuelve a este segundo sin mostrar el aviso
+      v.addEventListener('loadedmetadata', () => { v.playbackRate = rate; if (!wasPlaying) v.pause(); }, { once: true });
+      v.src = playing.blobUrl;
+    };
+    // empieza a precargar tras 20 s viendo (así no gasta datos si solo lo abriste un momento)
+    const startPreload = () => {
+      if (!canPreload || !playing || playing.bgAc || playing.local) return;
+      playing.bgAc = new AbortController();
+      tempFetch(src, playing.bgAc.signal).then(swapToLocal).catch(() => { /* sin precarga: sigue por internet */ });
+    };
 
     const showCtrl = () => {
       st.classList.add('vp-show');
@@ -1177,7 +1224,10 @@
       clearTimeout(playing.timers.stall);
       playing.timers.stall = setTimeout(() => { if (started && !v.paused && v.readyState < 3) reconnect(); }, 20000);
     });
-    v.addEventListener('playing', () => { started = true; retries = 0; clearTimeout(playing.timers.stall); });
+    v.addEventListener('playing', () => {
+      started = true; retries = 0; clearTimeout(playing.timers.stall);
+      if (canPreload && !playing.bgAc && !playing.timers.preload) playing.timers.preload = setTimeout(startPreload, 20000);
+    });
     // reconectar sin perder el minuto (Google a veces corta la conexión en videos largos)
     const reconnect = () => {
       if (!playing) return;
